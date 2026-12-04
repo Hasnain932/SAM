@@ -970,10 +970,18 @@ GROUP BY dept_id, section, semester, subject, session_id''');
       final oldWm = prefs.getInt(_kDeltaWm) ?? 0;
 
       final depts = await fs.collection('departments').get().timeout(t);
-      final semDocs = await fs.collectionGroup('semesters').get().timeout(t);
-      final students = await fs.collectionGroup('students').get().timeout(t);
+      // Delta sync: semesters, students and overrides change rarely and are the
+      // biggest collections, so they are NOT read again (saves most Firestore reads).
+      // They are refreshed by the full sync (forced / first run / once a day).
+      QuerySnapshot<Map<String, dynamic>>? semDocs;
+      QuerySnapshot<Map<String, dynamic>>? students;
+      QuerySnapshot<Map<String, dynamic>>? overrides;
+      if (!delta) {
+        semDocs = await fs.collectionGroup('semesters').get().timeout(t);
+        students = await fs.collectionGroup('students').get().timeout(t);
+        overrides = await fs.collectionGroup('overrides').get().timeout(t);
+      }
       final subjects = await fs.collectionGroup('subjects').get().timeout(t);
-      final overrides = await fs.collectionGroup('overrides').get().timeout(t);
       late QuerySnapshot<Map<String, dynamic>> dates;
       if (delta) {
         try {
@@ -1001,17 +1009,23 @@ GROUP BY dept_id, section, semester, subject, session_id''');
       } else {
         dates = await fs.collectionGroup('dates').get().timeout(t);
       }
+      // The delta query failed above: this is now a full sync, so read the rest.
+      if (!delta && students == null) {
+        semDocs = await fs.collectionGroup('semesters').get().timeout(t);
+        students = await fs.collectionGroup('students').get().timeout(t);
+        overrides = await fs.collectionGroup('overrides').get().timeout(t);
+      }
       final teachers = await fs.collection('teachers').get().timeout(t);
       final claims = await fs.collectionGroup('claims').get().timeout(t);
 
       // Data from the offline cache means we aren't really online: keep the existing
       // SQLite data instead of replacing it with a partial copy.
-      final allSnaps = [
+      final allSnaps = <QuerySnapshot<Map<String, dynamic>>>[
         depts,
-        semDocs,
-        students,
+        ?semDocs,
+        ?students,
         subjects,
-        overrides,
+        ?overrides,
         dates,
         teachers,
         claims,
@@ -1044,7 +1058,7 @@ GROUP BY dept_id, section, semester, subject, session_id''');
         });
       }
 
-      for (final d in semDocs.docs) {
+      for (final d in semDocs?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
         final seg = d.reference.path.split('/');
         if (seg.length == 6 &&
             seg[0] == 'departments' &&
@@ -1062,7 +1076,7 @@ GROUP BY dept_id, section, semester, subject, session_id''');
         }
       }
 
-      for (final d in students.docs) {
+      for (final d in students?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
         final seg = d.reference.path.split('/');
         if (!isNew(seg, 8, 'students')) continue;
         final sd = d.data();
@@ -1090,7 +1104,7 @@ GROUP BY dept_id, section, semester, subject, session_id''');
         });
       }
 
-      for (final d in overrides.docs) {
+      for (final d in overrides?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
         final seg = d.reference.path.split('/');
         if (!(seg.length == 10 &&
             seg[0] == 'departments' &&
@@ -1188,7 +1202,14 @@ GROUP BY dept_id, section, semester, subject, session_id''');
       await db.transaction((txn) async {
         for (final table in _tables) {
           // Delta: keep the attendance rows, only changed sessions are replaced.
-          if (delta && (table == 'attendance' || table == 'sessions')) continue;
+          if (delta &&
+              (table == 'attendance' ||
+                  table == 'sessions' ||
+                  table == 'students' ||
+                  table == 'semesters' ||
+                  table == 'overrides')) {
+            continue;
+          }
           await txn.delete(table);
         }
         if (delta) {
@@ -1432,6 +1453,72 @@ GROUP BY dept_id, section, semester, subject, session_id''');
     } catch (e) {
       debugPrint('LocalDb refreshSubjectAttendance error: $e');
       return false;
+    }
+  }
+
+  // Copies a student list that was just read from the SERVER into SQLite. No extra
+  // Firestore read: the caller already has the documents. This keeps SQLite in step
+  // with changes made on other devices as soon as the list is opened here.
+  static Future<void> mirrorSemesterStudents(
+      SemRef s, List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
+    try {
+      final db = await _open();
+      await db.transaction((txn) async {
+        await txn.delete('students', where: _semWhere, whereArgs: _semArgs(s));
+        final batch = txn.batch();
+        for (final d in docs) {
+          final sd = d.data();
+          batch.insert(
+            'students',
+            {
+              'dept_id': s.deptId,
+              'section': s.section,
+              'semester': s.semester,
+              'roll': (sd['roll'] ?? d.id).toString(),
+              'name': (sd['name'] ?? '').toString(),
+              'father': (sd['father'] ?? '').toString(),
+            },
+            conflictAlgorithm: sql.ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+    } catch (e) {
+      debugPrint('LocalDb mirrorSemesterStudents error: $e');
+    }
+  }
+
+  // Same for one subject's overrides.
+  static Future<void> mirrorSubjectOverrides(SemRef s, String subject,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
+    try {
+      final db = await _open();
+      await db.transaction((txn) async {
+        await txn.delete('overrides',
+            where: '$_semWhere AND subject = ?',
+            whereArgs: [..._semArgs(s), subject]);
+        final batch = txn.batch();
+        for (final d in docs) {
+          final od = d.data();
+          batch.insert(
+            'overrides',
+            {
+              'dept_id': s.deptId,
+              'section': s.section,
+              'semester': s.semester,
+              'subject': subject,
+              'roll': (od['roll'] ?? d.id).toString(),
+              'name': (od['name'] ?? '').toString(),
+              'father': (od['father'] ?? '').toString(),
+              'kind': (od['kind'] ?? '').toString(),
+            },
+            conflictAlgorithm: sql.ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+    } catch (e) {
+      debugPrint('LocalDb mirrorSubjectOverrides error: $e');
     }
   }
 

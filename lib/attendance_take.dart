@@ -11,6 +11,9 @@ class SubjectAttendanceScreen extends StatefulWidget {
   final String subjectName;
   final DateTime? initialDate;
   final int? initialSession;
+  // True when opened from a Records screen: a saved session may then be edited
+  // (if the admin allows it), even though it is locked on the normal screen.
+  final bool fromRecords;
   const SubjectAttendanceScreen({
     super.key,
     required this.sem,
@@ -18,6 +21,7 @@ class SubjectAttendanceScreen extends StatefulWidget {
     required this.subjectName,
     this.initialDate,
     this.initialSession,
+    this.fromRecords = false,
   });
 
   @override
@@ -63,6 +67,8 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
   bool get _canChangeTime => _unrestricted || perms.changeTime;
   bool get _canChangeDate => _unrestricted || perms.changeDate;
   bool get _canEditExisting => _unrestricted || perms.edit;
+  // Import must not overwrite an already saved session of a teacher.
+  bool get _isLockedForImport => !_unrestricted;
   // Edit permission also allows deleting.
   bool get _canDeleteRec => _unrestricted || perms.edit;
   bool get _isToday {
@@ -73,8 +79,16 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
   }
 
   bool get _inWindow => DateTime.now().minute < kMarkWindowMinutes;
+  // Restriction ON (master switch OFF) + teacher: a saved session is locked here.
+  // Changes are only possible from Records (follows the Edit permission).
+  // The record list is loaded from local SQLite, so this works offline too.
+  bool get _isLocked =>
+      !_unrestricted && existingRecord && !widget.fromRecords;
+  static const String _lockedMsg =
+      'Attendance for this session has already been taken. To make changes, open Records.';
   bool get _canEdit {
     if (_unrestricted) return true;
+    if (_isLocked) return false;
     if (existingRecord) return perms.edit;
     return (_isToday || perms.changeDate) && (_inWindow || perms.anytime);
   }
@@ -283,6 +297,11 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
   }
 
   void _saveAttendance() async {
+    // Locked session: never save again (fast taps or a stale screen)
+    if (_isLocked) {
+      showSnack(context, _lockedMsg, color: kAbsent);
+      return;
+    }
     // Check the rules again when saving (the window may have closed meanwhile)
     if (!_canEdit) {
       showSnack(
@@ -389,7 +408,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
   }
 
   void _deleteAttendance() async {
-    if (!_canDeleteRec) return;
+    if (!_canDeleteRec || _isLocked) return;
     final docId = _getDocumentId();
     unawaited(_datesRef.doc(docId).delete().catchError((_) {}));
     unawaited(LocalDb.deleteAttendance(widget.sem, widget.subjectName, docId));
@@ -429,7 +448,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
           sheet: sheet,
           students: students,
           existingIds: _records.map((r) => r.id).toSet(),
-          canOverwrite: _canEditExisting,
+          canOverwrite: _canEditExisting && !_isLockedForImport,
         ),
       ),
     );
@@ -446,7 +465,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
       if (!plan.cols.contains(col.col)) continue;
       final docId = col.docId;
       final old = _recordById(docId);
-      if (old != null && !_canEditExisting) {
+      if (old != null && (!_canEditExisting || _isLockedForImport)) {
         skipped++;
         continue;
       }
@@ -645,36 +664,9 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
     return a;
   }
 
-  // Stops NEW attendance (Present / Absent / Mark all / Save) while a phase switch
-  // is pending, and shows the reminder again with a Switch button.
-  // Returns true when marking may go on.
-  bool _guardPhase() {
-    final target = _pendingSwitch;
-    if (target == null || existingRecord) return true;
-    final name = phaseLabel(target);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Switch to $name first'),
-        content: Text(
-            'The admin has announced the $name phase. Please switch this subject to $name before taking attendance.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Later'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _confirmSwitchPhase(target);
-            },
-            child: Text('Switch to $name'),
-          ),
-        ],
-      ),
-    );
-    return false;
-  }
+  // The admin's Mid / Final announcement is only a reminder now. It never blocks
+  // marking: the teacher may keep taking attendance in either phase.
+  bool _guardPhase() => true;
 
   Widget _finalReminderBanner() {
     final target = _pendingSwitch;
@@ -694,17 +686,15 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.campaign_outlined, color: kViolet, size: 20),
+              Icon(Icons.campaign_outlined, color: kViolet, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   toFinal
                       ? 'The Mid phase has ended and the Final phase has started. '
-                          'Please switch this subject from Mid to Final. '
-                          'You cannot take attendance until you do.'
+                          'Please switch this subject from Mid to Final when you are ready.'
                       : 'The Final phase has ended and the Mid phase has started. '
-                          'Please switch this subject from Final to Mid. '
-                          'You cannot take attendance until you do.',
+                          'Please switch this subject from Final to Mid when you are ready.',
                   style: const TextStyle(fontSize: 13),
                 ),
               ),
@@ -729,7 +719,10 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
   Widget _restrictionBanner() {
     if (_unrestricted) return const SizedBox.shrink();
     if (existingRecord) {
-      if (perms.edit) return const SizedBox.shrink();
+      if (perms.edit) {
+        if (widget.fromRecords) return const SizedBox.shrink();
+        return const InfoBanner(text: _lockedMsg, icon: Icons.lock_outline);
+      }
       return const InfoBanner(
         text: 'Attendance for this session has already been taken. You do not have permission to edit it. Ask the admin.',
         icon: Icons.lock_outline,
@@ -737,7 +730,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
     }
     if (!_isToday && !perms.changeDate) {
       return const InfoBanner(
-        text: 'Aap sirf aaj ki date ki attendance le sakte hain.',
+        text: 'You can only take attendance for today\'s date.',
         icon: Icons.lock_outline,
       );
     }
@@ -943,13 +936,13 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: kOutline),
+                Divider(height: 1, color: kOutline),
                 if (students.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: Row(
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 52,
                           child: Text('Exam:',
                               style: kLabelStyle),
@@ -966,7 +959,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: Row(
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 52,
                           child: Text('Type:',
                               style: kLabelStyle),
@@ -992,19 +985,19 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                       child: Row(
                         children: [
                           Text('Present $presentCount',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kAccent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(width: 14),
                           Text('Absent $absentCount',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kAbsent,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(width: 14),
                           Text('Total ${students.length}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kMuted,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600)),
@@ -1017,7 +1010,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     child: Row(
                       children: [
-                        const Text('Mark all:',
+                        Text('Mark all:',
                             style: kLabelStyle),
                         const SizedBox(width: 10),
                         GradPill(
@@ -1104,7 +1097,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                                               value: (pct / 100).clamp(0.0, 1.0),
                                               minHeight: 4,
                                               backgroundColor:
-                                                  const Color(0xFF22308A),
+                                                  kPanelField,
                                               color: isLow ? kAbsent : kAccent,
                                             ),
                                           ),
@@ -1164,9 +1157,11 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: kAbsent,
-                                foregroundColor: const Color(0xFF2A0A12),
+                                foregroundColor: Colors.white,
                               ),
-                              onPressed: () {
+                              onPressed: _isLocked
+                                  ? null
+                                  : () {
                                 showDialog(
                                   context: context,
                                   builder: (context) => AlertDialog(
@@ -1182,7 +1177,7 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                                           Navigator.pop(context);
                                           _deleteAttendance();
                                         },
-                                        child: const Text('Delete', style: TextStyle(color: kAbsent)),
+                                        child: Text('Delete', style: TextStyle(color: kAbsent)),
                                       ),
                                     ],
                                   ),
@@ -1201,13 +1196,13 @@ class _SubjectAttendanceScreenState extends State<SubjectAttendanceScreen> {
                           child: Container(
                             height: 54,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                              gradient: LinearGradient(
                                   colors: [kAccent, kAccent2]),
                               borderRadius: BorderRadius.circular(27),
                               boxShadow: [
                                 BoxShadow(
-                                  color: kAccent2.withValues(alpha: 0.40),
-                                  blurRadius: 14,
+                                  color: kAccent2.withValues(alpha: 0.20),
+                                  blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
                               ],
@@ -1309,7 +1304,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                   tweak: (l) => l.removeWhere((r) => r.id == docId)));
               if (context.mounted) showSnack(context, 'Deleted record for $label');
             },
-            child: const Text('Delete', style: TextStyle(color: kAbsent)),
+            child: Text('Delete', style: TextStyle(color: kAbsent)),
           ),
         ],
       ),
@@ -1507,7 +1502,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                             fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
                         'Tap P (Present) or A (Absent) next to a student.',
@@ -1526,7 +1521,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                     ),
                     Expanded(
                       child: list.isEmpty
-                          ? const Center(
+                          ? Center(
                               child: Text('No student matches.',
                                   style: TextStyle(color: kMuted)))
                           : ListView.builder(
@@ -1538,7 +1533,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis),
                                   subtitle: Text('Roll: ${s['roll'] ?? ''}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: kMuted, fontSize: 12)),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -1619,7 +1614,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFF16215F),
+          color: kSubtleCard,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: kGlassBorder),
         ),
@@ -1636,7 +1631,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: kMuted, fontSize: 12)),
+                style: TextStyle(color: kMuted, fontSize: 12)),
           ],
         ),
       ),
@@ -1728,6 +1723,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                         subjectName: subjectName,
                         initialDate: it.date,
                         initialSession: it.session,
+                        fromRecords: true,
                       ),
                     ),
                   );
@@ -1788,13 +1784,13 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(Icons.schedule, color: kMuted, size: 14),
+                          Icon(Icons.schedule, color: kMuted, size: 14),
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(meta,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     color: kMuted, fontSize: 13)),
                           ),
                         ],
@@ -1952,7 +1948,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                         child: Row(
                           children: [
                             _recStatTile(
-                                '${items.length}', 'Sessions', Colors.white),
+                                '${items.length}', 'Sessions', kText),
                             const SizedBox(width: 8),
                             _recStatTile(
                                 '${avg.round()}%', 'Avg present', kAccent),
@@ -1977,7 +1973,7 @@ class _ManageAttendanceScreenState extends State<ManageAttendanceScreen> {
                       ),
                       const SizedBox(height: 6),
                       if (children.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 32),
                           child: Center(
                             child: Text('No records match this filter.',

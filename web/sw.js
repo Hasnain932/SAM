@@ -29,6 +29,7 @@ const SHELL = [
   'manifest.json',
   'favicon.png',
   'icons/Icon-192.png',
+  'icons/Icon-loading.png',
   'icons/Icon-512.png',
   'sqflite_sw.js',
   'sqlite3.wasm',

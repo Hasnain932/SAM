@@ -5,7 +5,8 @@ part of 'main.dart';
 class StatEntry {
   final String label;
   final bool present;
-  const StatEntry(this.label, this.present);
+  final bool isFinal; // true when the session belongs to the Final phase
+  const StatEntry(this.label, this.present, [this.isFinal = false]);
 }
 
 // '2026-10-01_Session_2' -> '01 Oct · S2'
@@ -64,7 +65,7 @@ class _StudentStatCardState extends State<StudentStatCard> {
           const SizedBox(height: 1),
           Text(label,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kMuted, fontSize: 11.5)),
+              style: TextStyle(color: kMuted, fontSize: 11.5)),
         ],
       ),
       ),
@@ -106,7 +107,7 @@ class _StudentStatCardState extends State<StudentStatCard> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: good ? Colors.white : const Color(0xFFFFB3C0),
+                    color: good ? kText : kAbsent,
                   ),
                 ),
                 if (w.father.trim().isNotEmpty) ...[
@@ -115,12 +116,12 @@ class _StudentStatCardState extends State<StudentStatCard> {
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                      style: TextStyle(color: kMuted, fontSize: 12.5)),
                 ],
                 const SizedBox(height: 2),
                 Text('Roll No. ${rollOf(w.roll)}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                    style: TextStyle(color: kMuted, fontSize: 12.5)),
                 const SizedBox(height: 8),
                 Container(
                   padding:
@@ -141,7 +142,7 @@ class _StudentStatCardState extends State<StudentStatCard> {
                   child: LinearProgressIndicator(
                     value: (pct / 100).clamp(0.0, 1.0).toDouble(),
                     minHeight: 8,
-                    backgroundColor: const Color(0x33FFFFFF),
+                    backgroundColor: kFillHi,
                     color: color,
                   ),
                 ),
@@ -150,7 +151,7 @@ class _StudentStatCardState extends State<StudentStatCard> {
                   children: [
                     _stat('${w.present}', 'Present', kPresent),
                     _stat('${w.absent}', 'Absent', kAbsent),
-                    _stat('${w.total}', 'Sessions', Colors.white70),
+                    _stat('${w.total}', 'Sessions', kTextDim),
                   ],
                 ),
                 if (w.entries.isNotEmpty)
@@ -228,9 +229,8 @@ StudentStatCard buildStudentStatCard(
 
 // ===========================================================================
 // Panel design (used by Subject Stats and Records): one big dark rounded
-// panel, lighter rounded cards inside it, cyan / pink / violet accents.
+// panel, lighter rounded cards inside it, cyan / pink / blue accents.
 // ===========================================================================
-const Color _kPanelField = Color(0xFF1B2262);
 
 // Circular progress ring with rounded ends (starts at the top).
 class _PanelRingPainter extends CustomPainter {
@@ -309,7 +309,7 @@ class _PanelRing extends StatelessWidget {
         child: Center(
           child: Text('${pct.round()}%',
               style: TextStyle(
-                  color: Colors.white,
+                  color: kText,
                   fontSize: fontSize,
                   fontWeight: FontWeight.w700)),
         ),
@@ -407,15 +407,15 @@ class _SubjectStatTileState extends State<_SubjectStatTile> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
-        color: good ? const Color(0xFF16215F) : kAbsent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
+        color: good ? kSubtleCard : kAbsent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(
             color: good ? kGlassBorder : kAbsent.withValues(alpha: 0.5)),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(kCardRadius),
           onTap: r.entries.isEmpty ? null : () => setState(() => _open = !_open),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 14, 8),
@@ -439,15 +439,15 @@ class _SubjectStatTileState extends State<_SubjectStatTile> {
                           Text(r.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Colors.white,
+                              style: TextStyle(
+                                  color: kText,
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w700)),
                           const SizedBox(height: 1),
                           Text(sub,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kMuted, fontSize: 12.5)),
                         ],
                       ),
@@ -458,12 +458,12 @@ class _SubjectStatTileState extends State<_SubjectStatTile> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('${r.present} P',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: kAccent,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700)),
                         Text('${r.absent} A',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: kAbsent,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700)),
@@ -610,7 +610,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 13.5)),
+                  style: TextStyle(color: kText, fontSize: 13.5)),
             ),
             Text('$count',
                 style: TextStyle(
@@ -631,7 +631,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF16215F),
+        color: kSubtleCard,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: kGlassBorder),
       ),
@@ -646,7 +646,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                   painter: _PanelRingPainter(
                     value: avg / 100,
                     color: kAccent,
-                    track: const Color(0xFF3A3A8C),
+                    track: kTrack,
                     stroke: 8,
                   ),
                   child: Center(
@@ -654,12 +654,12 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('${avg.round()}%',
-                            style: const TextStyle(
-                                color: Colors.white,
+                            style: TextStyle(
+                                color: kText,
                                 fontSize: 21,
                                 fontWeight: FontWeight.w800,
                                 height: 1.1)),
-                        const Text('Class avg',
+                        Text('Class avg',
                             style: TextStyle(color: kMuted, fontSize: 11.5)),
                       ],
                     ),
@@ -702,7 +702,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
   }
 
   Widget _searchRow() {
-    const noBorder = OutlineInputBorder(
+    final noBorder = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(14)),
       borderSide: BorderSide(color: kGlassBorder),
     );
@@ -723,13 +723,13 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
             height: 40,
             child: TextField(
               onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-              decoration: const InputDecoration(
+              style: TextStyle(color: kText, fontSize: 14.5),
+              decoration: InputDecoration(
                 hintText: 'Search student',
-                hintStyle: TextStyle(color: Color(0x80FFFFFF), fontSize: 14.5),
+                hintStyle: TextStyle(color: kTextDim, fontSize: 14.5),
                 prefixIcon: Icon(Icons.search, color: kMuted),
                 filled: true,
-                fillColor: _kPanelField,
+                fillColor: kPanelField,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 10),
                 border: noBorder,
@@ -752,11 +752,11 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: _kPanelField,
+              color: kPanelField,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: kGlassBorder),
             ),
-            child: const Icon(Icons.swap_vert_rounded, color: kAccent, size: 21),
+            child: Icon(Icons.swap_vert_rounded, color: kAccent, size: 21),
           ),
         ),
       ],
@@ -851,7 +851,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
             ),
             const SizedBox(height: 6),
             if (_sessions == 0)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(
                   child: Text('No sessions in this phase.',
@@ -859,7 +859,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                 ),
               )
             else if (list.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(
                   child: Text('No student matches.',
@@ -902,7 +902,7 @@ class _SubjectStatsScreenState extends State<SubjectStatsScreen> {
                     ),
                     child: Text(
                         '$_sessions session${_sessions == 1 ? '' : 's'}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: kAccent,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700)),
@@ -1061,7 +1061,7 @@ class _AttendanceSheetScreenState extends State<AttendanceSheetScreen> {
       padding: pad,
       decoration: BoxDecoration(
         color: bg,
-        border: const Border(
+        border: Border(
           right: BorderSide(color: kOutline, width: 0.5),
           bottom: BorderSide(color: kOutline, width: 0.5),
         ),
@@ -1194,7 +1194,7 @@ class _AttendanceSheetScreenState extends State<AttendanceSheetScreen> {
       headCells.add(Container(
         width: _cellW,
         height: _headH,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
             right: BorderSide(color: kOutline, width: 0.5),
             bottom: BorderSide(color: kOutline, width: 0.5),
@@ -1204,7 +1204,7 @@ class _AttendanceSheetScreenState extends State<AttendanceSheetScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text('Wk ${weekOf[i]}',
-                style: const TextStyle(fontSize: 10.5, color: kMuted)),
+                style: TextStyle(fontSize: 10.5, color: kMuted)),
             Text(label,
                 style: const TextStyle(
                     fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -1284,7 +1284,7 @@ class _AttendanceSheetScreenState extends State<AttendanceSheetScreen> {
     return Column(
       children: [
         if (_offline)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text('Offline - showing saved data',
                 style: TextStyle(color: kMuted, fontSize: 12)),
@@ -1552,7 +1552,7 @@ class _MonthlyAttendanceScreenState extends State<MonthlyAttendanceScreen> {
             child: Text(
               '${_records.length} session${_records.length == 1 ? '' : 's'} • average ${avg.toStringAsFixed(1)}%',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kMuted, fontSize: 13),
+              style: TextStyle(color: kMuted, fontSize: 13),
             ),
           );
         }
@@ -1625,7 +1625,7 @@ class _MonthlyAttendanceScreenState extends State<MonthlyAttendanceScreen> {
                               style: const TextStyle(
                                   fontSize: 17, fontWeight: FontWeight.w800)),
                           const SizedBox(width: 4),
-                          const Icon(Icons.arrow_drop_down, color: kAccent),
+                          Icon(Icons.arrow_drop_down, color: kAccent),
                         ],
                       ),
                     ),

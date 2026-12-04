@@ -319,7 +319,7 @@ Future<_StudentCols?> _askStudentColumns(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'This file has no clear headers. Please choose the columns.',
                   style: TextStyle(color: kMuted, fontSize: 12.5),
                 ),
@@ -343,7 +343,7 @@ Future<_StudentCols?> _askStudentColumns(
                   onChanged: (v) => setS(() => fatherCol = v ?? fatherCol),
                 ),
                 if (nameCol == fatherCol)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Name and father name must be different columns.',
                         style: TextStyle(color: kAbsent, fontSize: 12.5)),
@@ -656,7 +656,7 @@ Future<StudentImportDecision?> confirmStudentImportPlan(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Into: $where',
-                    style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                    style: TextStyle(color: kMuted, fontSize: 12.5)),
                 const SizedBox(height: 10),
                 line('Father names to fill: ${plan.fills.length}',
                     color: plan.fills.isEmpty ? kMuted : kPresent),
@@ -674,10 +674,10 @@ Future<StudentImportDecision?> confirmStudentImportPlan(
                         '• ${c.name}: ${c.oldFather} → ${c.newFather}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kMuted, fontSize: 12)),
+                        style: TextStyle(color: kMuted, fontSize: 12)),
                   if (plan.conflicts.length > 4)
                     Text('… and ${plan.conflicts.length - 4} more',
-                        style: const TextStyle(color: kMuted, fontSize: 12)),
+                        style: TextStyle(color: kMuted, fontSize: 12)),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -695,10 +695,10 @@ Future<StudentImportDecision?> confirmStudentImportPlan(
                     Text('• ${p.fileName} → ${p.appName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kMuted, fontSize: 12)),
+                        style: TextStyle(color: kMuted, fontSize: 12)),
                   if (plan.fuzzy.length > 4)
                     Text('… and ${plan.fuzzy.length - 4} more',
-                        style: const TextStyle(color: kMuted, fontSize: 12)),
+                        style: TextStyle(color: kMuted, fontSize: 12)),
                 ],
                 if (hasNew) ...[
                   const SizedBox(height: 8),
@@ -709,18 +709,18 @@ Future<StudentImportDecision?> confirmStudentImportPlan(
                         overflow: TextOverflow.ellipsis),
                   if (plan.newOnes.length > 5)
                     Text('… and ${plan.newOnes.length - 5} more',
-                        style: const TextStyle(color: kMuted)),
+                        style: TextStyle(color: kMuted)),
                 ],
                 if (plan.fileDupes > 0) ...[
                   const SizedBox(height: 8),
                   Text(
                     '${plan.fileDupes} name${plan.fileDupes == 1 ? '' : 's'} appear more than once in the file.',
-                    style: const TextStyle(color: kAccent, fontSize: 12.5),
+                    style: TextStyle(color: kAccent, fontSize: 12.5),
                   ),
                 ],
                 if (hasNew) ...[
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'New students get roll numbers in file order, counting up from the number you enter.',
                     style: TextStyle(color: kMuted, fontSize: 12.5),
                   ),
@@ -742,7 +742,7 @@ Future<StudentImportDecision?> confirmStudentImportPlan(
                     const SizedBox(height: 8),
                     Text(
                       '$clash of these roll numbers already exist. The new students will be added next to them with the same roll number; nothing is overwritten.',
-                      style: const TextStyle(color: kAccent, fontSize: 12.5),
+                      style: TextStyle(color: kAccent, fontSize: 12.5),
                     ),
                   ],
                 ],
@@ -816,7 +816,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
               child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete', style: TextStyle(color: kAbsent))),
+              child: Text('Delete', style: TextStyle(color: kAbsent))),
         ],
       ),
     );
@@ -984,7 +984,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                   'All students of $semLabel ${sem.section} will be copied. '
                   'They stay in this semester too, and nothing in the other '
                   'semester is overwritten.',
-                  style: const TextStyle(color: kMuted, fontSize: 12.5),
+                  style: TextStyle(color: kMuted, fontSize: 12.5),
                 ),
                 const SizedBox(height: 8),
                 for (final id in semIds)
@@ -994,8 +994,8 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(labels[id] ?? defaultSemesterLabel(id)),
                       trailing: target == id
-                          ? const Icon(Icons.check_circle, color: kAccent)
-                          : const Icon(Icons.circle_outlined, color: kMuted),
+                          ? Icon(Icons.check_circle, color: kAccent)
+                          : Icon(Icons.circle_outlined, color: kMuted),
                       onTap: () => setLocal(() => target = id),
                     ),
               ],
@@ -1119,7 +1119,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: kAbsent)),
+            child: Text('Delete', style: TextStyle(color: kAbsent)),
           ),
         ],
       ),
@@ -1265,14 +1265,14 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                       )
                     else ...[
                       IconButton(
-                        icon: const Icon(Icons.edit_outlined, color: kAccent),
+                        icon: Icon(Icons.edit_outlined, color: kAccent),
                         onPressed: () => _showStudentDialog(context,
                             existingRoll: roll,
                             existingName: name,
                             existingFather: father),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete_outline, color: kAbsent),
+                        icon: Icon(Icons.delete_outline, color: kAbsent),
                         onPressed: () =>
                             _confirmDeleteStudent(context, roll, name),
                       ),
@@ -1317,7 +1317,7 @@ class StudentNameBlock extends StatelessWidget {
           Text('F/N ${father.trim()}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: kMuted)),
+              style: TextStyle(fontSize: 12, color: kMuted)),
         if (extra != null)
           Text(extra!,
               style: TextStyle(fontSize: 12.5, color: extraColor ?? kMuted)),
@@ -1342,7 +1342,7 @@ class RollBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(rollOf(roll),
-          style: const TextStyle(
+          style: TextStyle(
               color: kAccent, fontWeight: FontWeight.w800, fontSize: 14)),
     );
   }
@@ -1651,7 +1651,7 @@ class _SubjectStudentsScreenState extends State<SubjectStudentsScreen> {
               }
               Navigator.pop(dialogContext);
             },
-            child: const Text('Remove', style: TextStyle(color: kAbsent)),
+            child: Text('Remove', style: TextStyle(color: kAbsent)),
           ),
         ],
       ),
@@ -1710,7 +1710,7 @@ class _SubjectStudentsScreenState extends State<SubjectStudentsScreen> {
                                         father: s['father'] ?? ''),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.person_remove_outlined,
+                                    icon: Icon(Icons.person_remove_outlined,
                                         color: kAbsent),
                                     tooltip: 'Remove from this subject',
                                     onPressed: () =>

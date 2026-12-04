@@ -1180,7 +1180,7 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
                 Text(
                   '${_map.length} matched'
                   '${noRow > 0 ? ' • $noRow students of this subject have no row in the file' : ''}',
-                  style: const TextStyle(color: kMuted, fontSize: 12.5),
+                  style: TextStyle(color: kMuted, fontSize: 12.5),
                 ),
               ],
             ),
@@ -1297,7 +1297,7 @@ class _ImportReviewScreenState extends State<ImportReviewScreen> {
                               _locked(c)
                                   ? 'Already taken (locked)'
                                   : 'Already taken (will be replaced)',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kMuted, fontSize: 12))
                           : null,
                     ),

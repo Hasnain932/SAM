@@ -25,6 +25,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'download_stub.dart'
     if (dart.library.js_interop) 'download_web.dart';
+part 'app_theme.dart';
 part 'theme_widgets.dart';
 part 'auth_screens.dart';
 part 'student_screens.dart';
@@ -37,16 +38,18 @@ part 'students_manage.dart';
 part 'attendance_import.dart';
 part 'attendance_take.dart';
 part 'stats_screens.dart';
+part 'teacher_shell.dart';
 
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ThemeController.init();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-    systemNavigationBarColor: Color(0xFF08203A),
-    systemNavigationBarIconBrightness: Brightness.light,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFFE9F0FA),
+    systemNavigationBarIconBrightness: Brightness.dark,
   ));
   // On the web, SQLite runs through the ffi-web factory (IndexedDB based).
   if (kIsWeb) {
@@ -78,6 +81,7 @@ void main() async {
       AppSession.kind == 'student') {
     unawaited(AppSession.ensureSignedIn().then((_) => AppSession.recheckTeacher()));
   }
+  ThemeController.startListening();
   runApp(const AttendanceApp());
 }
 
@@ -184,30 +188,66 @@ const String kSoftwareEngineeringDeptId = "Software Engineering";
 class AttendanceApp extends StatelessWidget {
   const AttendanceApp({super.key});
 
+  // Light themes need dark status-bar icons, dark themes need light ones.
+  static void _applySystemBars() {
+    final light = _pal.light;
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+      statusBarBrightness: light ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: _pal.navBar,
+      systemNavigationBarIconBrightness:
+          light ? Brightness.dark : Brightness.light,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Rebuilds the whole app theme when the palette changes.
+    return ValueListenableBuilder<String>(
+      valueListenable: ThemeController.current,
+      builder: (context, _, _) {
+        _applySystemBars();
+        return _buildApp();
+      },
+    );
+  }
+
+  Widget _buildApp() {
+    final light = _pal.light;
+    final brightness = light ? Brightness.light : Brightness.dark;
     final scheme = ColorScheme.fromSeed(
       seedColor: kAccent,
-      brightness: Brightness.dark,
+      brightness: brightness,
     ).copyWith(
       primary: kAccent,
       onPrimary: kOnAccent,
       secondary: kAccent,
       surface: kSurface,
-      onSurface: Colors.white,
+      onSurface: kText,
       outline: kOutline,
       error: kAbsent,
     );
     const pillShape = StadiumBorder();
+    // One solid button colour = the middle of the cyan -> blue gradient used
+    // on the Teacher button, so plain buttons match the gradient ones.
+    final btnColor = Color.lerp(kAccent, kAccent2, 0.5)!;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SAM',
       theme: ThemeData(
         useMaterial3: true,
+        brightness: brightness,
         colorScheme: scheme,
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        splashFactory: InkRipple.splashFactory,
         scaffoldBackgroundColor: Colors.transparent,
         canvasColor: kSurface,
         dividerColor: kOutline,
+        textTheme: ThemeData(brightness: brightness)
+            .textTheme
+            .apply(bodyColor: kText, displayColor: kText),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: _AuroraTransitions(_NoTransitions()),
@@ -218,87 +258,131 @@ class AttendanceApp extends StatelessWidget {
             TargetPlatform.fuchsia: _AuroraTransitions(_NoTransitions()),
           },
         ),
-        appBarTheme: const AppBarTheme(
+        appBarTheme: AppBarTheme(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
-          foregroundColor: Colors.white,
+          foregroundColor: kText,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
           systemOverlayStyle: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
+            statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+            statusBarBrightness: light ? Brightness.light : Brightness.dark,
           ),
           titleTextStyle: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            color: Colors.white,
+            color: kText,
             shadows: kGlowText,
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: kAccent,
+            backgroundColor: btnColor,
             foregroundColor: kOnAccent,
-            disabledBackgroundColor: const Color(0x33FFFFFF),
-            disabledForegroundColor: const Color(0x80FFFFFF),
+            disabledBackgroundColor: kFillHi,
+            disabledForegroundColor: kTextDim,
             elevation: 0,
             shape: pillShape,
+            minimumSize: const Size(64, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            textStyle:
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: btnColor,
+            foregroundColor: kOnAccent,
+            shape: pillShape,
+            minimumSize: const Size(64, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            textStyle:
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            backgroundColor: const Color(0x0FFFFFFF),
-            side: const BorderSide(color: kAccentLine),
+            foregroundColor: kText,
+            backgroundColor: kFillLo,
+            side: BorderSide(color: kAccentLine, width: 1.2),
             shape: pillShape,
+            minimumSize: const Size(64, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            textStyle:
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(foregroundColor: kAccent),
+          style: TextButton.styleFrom(
+            foregroundColor: kAccent,
+            minimumSize: const Size(56, 44),
+            shape: pillShape,
+            textStyle:
+                const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
         ),
-        floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          backgroundColor: kAccent,
+        floatingActionButtonTheme: FloatingActionButtonThemeData(
+          backgroundColor: btnColor,
           foregroundColor: kOnAccent,
           elevation: 0,
           focusElevation: 0,
           hoverElevation: 0,
           highlightElevation: 0,
-          shape: StadiumBorder(),
+          shape: const StadiumBorder(),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: kGlass,
-          labelStyle: const TextStyle(color: kMuted),
-          hintStyle: const TextStyle(color: Color(0x99FFFFFF)),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          labelStyle: TextStyle(color: kMuted),
+          hintStyle: TextStyle(color: kHint),
+          floatingLabelStyle: TextStyle(color: kLabelBlue),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kGlassBorder),
+            borderSide: BorderSide(color: kGlassBorder),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kGlassBorder),
+            borderSide: BorderSide(color: kGlassBorder),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: kAccent, width: 1.5),
+            borderSide: BorderSide(color: kAccent, width: 1.8),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: kAbsent),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: kAbsent, width: 1.8),
           ),
         ),
         dialogTheme: DialogThemeData(
           backgroundColor: kSurface,
           surfaceTintColor: Colors.transparent,
+          elevation: 8,
+          titleTextStyle: TextStyle(
+              fontSize: 19, fontWeight: FontWeight.w800, color: kText),
+          contentTextStyle:
+              TextStyle(fontSize: 14.5, height: 1.4, color: kTextDim),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: const BorderSide(color: kGlassBorder),
+            side: BorderSide(color: kGlassBorder),
           ),
         ),
         snackBarTheme: SnackBarThemeData(
-          backgroundColor: kSurfaceHi,
+          backgroundColor: const Color(0xFF16305F),
           contentTextStyle: const TextStyle(color: Colors.white),
           behavior: SnackBarBehavior.floating,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: kGlassBorder),
           ),
         ),
         popupMenuTheme: PopupMenuThemeData(
@@ -306,22 +390,27 @@ class AttendanceApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: kGlassBorder),
+            side: BorderSide(color: kGlassBorder),
           ),
         ),
-        bottomSheetTheme: const BottomSheetThemeData(
+        bottomSheetTheme: BottomSheetThemeData(
+          backgroundColor: kSurface,
+          surfaceTintColor: Colors.transparent,
+          showDragHandle: true,
+          dragHandleColor: kFillHi,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+        ),
+        datePickerTheme: DatePickerThemeData(
           backgroundColor: kSurface,
           surfaceTintColor: Colors.transparent,
         ),
-        datePickerTheme: const DatePickerThemeData(
-          backgroundColor: kSurface,
-          surfaceTintColor: Colors.transparent,
-        ),
-        timePickerTheme: const TimePickerThemeData(
+        timePickerTheme: TimePickerThemeData(
           backgroundColor: kSurface,
         ),
-        tabBarTheme: const TabBarThemeData(
-          labelColor: Colors.white,
+        tabBarTheme: TabBarThemeData(
+          labelColor: kText,
           unselectedLabelColor: kMuted,
           indicatorColor: kAccent,
           dividerColor: Colors.transparent,
@@ -330,19 +419,19 @@ class AttendanceApp extends StatelessWidget {
           style: ButtonStyle(
             backgroundColor: WidgetStateProperty.resolveWith((states) =>
                 states.contains(WidgetState.selected)
-                    ? const Color(0x40FFFFFF)
+                    ? kFillHi
                     : Colors.transparent),
-            foregroundColor: WidgetStateProperty.all(Colors.white),
-            side: WidgetStateProperty.all(
-                const BorderSide(color: Color(0x4DFFFFFF))),
+            foregroundColor: WidgetStateProperty.all(kText),
+            side: WidgetStateProperty.all(BorderSide(color: kFillHi)),
           ),
         ),
         switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.all(Colors.white),
-          trackColor: WidgetStateProperty.resolveWith((states) =>
+          thumbColor: WidgetStateProperty.resolveWith((states) =>
               states.contains(WidgetState.selected)
-                  ? kAccent
-                  : const Color(0x33FFFFFF)),
+                  ? Colors.white
+                  : const Color(0xFF8FA3C8)),
+          trackColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? kAccent2 : kFillHi),
         ),
         checkboxTheme: CheckboxThemeData(
           fillColor: WidgetStateProperty.resolveWith((states) =>
@@ -350,20 +439,54 @@ class AttendanceApp extends StatelessWidget {
                   ? kAccent
                   : Colors.transparent),
           checkColor: WidgetStateProperty.all(kOnAccent),
-          side: const BorderSide(color: Color(0x80FFFFFF), width: 1.5),
+          side: BorderSide(color: kTextDim, width: 1.5),
         ),
-        progressIndicatorTheme: const ProgressIndicatorThemeData(
+        progressIndicatorTheme: ProgressIndicatorThemeData(
           color: kAccent,
           linearTrackColor: kOutline,
         ),
-        listTileTheme: const ListTileThemeData(
-          textColor: Colors.white,
+        listTileTheme: ListTileThemeData(
+          textColor: kText,
           iconColor: kAccent,
+          minVerticalPadding: 8,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         ),
-        dividerTheme: const DividerThemeData(color: kOutline),
+        chipTheme: ChipThemeData(
+          backgroundColor: kGlass,
+          selectedColor: kAccent2,
+          side: BorderSide(color: kAccentLine),
+          shape: pillShape,
+          checkmarkColor: Colors.white,
+          labelStyle: TextStyle(color: kText, fontWeight: FontWeight.w600),
+          secondaryLabelStyle:
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
+        expansionTileTheme: ExpansionTileThemeData(
+          iconColor: kAccent,
+          collapsedIconColor: kMuted,
+          textColor: kText,
+          collapsedTextColor: kText,
+          shape: const Border(),
+          collapsedShape: const Border(),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+        ),
+        scrollbarTheme: ScrollbarThemeData(
+          thumbColor: WidgetStateProperty.all(kFillHi),
+          radius: const Radius.circular(8),
+          thickness: WidgetStateProperty.all(4),
+        ),
+        dividerTheme: DividerThemeData(color: kOutline),
       ),
-      builder: (context, child) =>
-          AuroraBackground(child: child ?? const SizedBox.shrink()),
+      // Keeps layouts stable when the phone's font size is very large/small.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15),
+        ),
+        child: AuroraBackground(child: child ?? const SizedBox.shrink()),
+      ),
       home: const RootGate(),
     );
   }

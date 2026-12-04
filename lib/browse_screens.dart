@@ -210,7 +210,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Delete', style: TextStyle(color: kAbsent)),
+                  : Text('Delete', style: TextStyle(color: kAbsent)),
             ),
           ],
         ),
@@ -294,7 +294,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
               const Text(
                 'This permanently deletes the attendance records of EVERY subject in every department: from the server (Firebase), the local SQLite database and this device.\n\nDepartments, subjects and students are not touched. This cannot be undone.',
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 10),
                 child: Text(
                   'Note: take a backup first, so you can restore it if this was a mistake.',
@@ -308,13 +308,13 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(backupNote!,
-                      style: const TextStyle(color: kPresent, fontSize: 13)),
+                      style: TextStyle(color: kPresent, fontSize: 13)),
                 ),
               if (errorText != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(errorText!,
-                      style: const TextStyle(color: kAbsent, fontSize: 13)),
+                      style: TextStyle(color: kAbsent, fontSize: 13)),
                 ),
             ],
           ),
@@ -387,7 +387,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Delete everything',
+                  : Text('Delete everything',
                       style: TextStyle(color: kAbsent)),
             ),
           ],
@@ -421,6 +421,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
         builder: (ctx, snap) {
           final d = snap.data?.data() ?? <String, dynamic>{};
           final on = d[kPermMaster] == true;
+          final studentsSee = studentsSeeFrom(d);
           final announced = announcedPhaseFrom(d);
           return Dialog(
             backgroundColor: Colors.transparent,
@@ -441,7 +442,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                     children: [
                       const IconBadge(icon: Icons.tune, size: 44),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -450,7 +451,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFEAF6FF),
+                                color: kNameText,
                               ),
                             ),
                             SizedBox(height: 2),
@@ -475,7 +476,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               gradient: kCardGrad,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(kCardRadius),
                               border: Border.all(color: kGlassBorder),
                             ),
                             child: Column(
@@ -499,8 +500,8 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                                   announced == null
                                                       ? 'Exam phase: not announced'
                                                       : 'Exam phase: ${phaseLabel(announced)}',
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFEAF6FF),
+                                                  style: TextStyle(
+                                                    color: kNameText,
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.w700,
                                                   ),
@@ -517,7 +518,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                                 : announced == kPhaseMid
                                                     ? 'Teachers whose subject is still in Final see a reminder and cannot take attendance until they switch it to Mid.'
                                                     : 'Tap Mid or Final to remind every teacher to switch their subject to that phase.',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: kMuted, fontSize: 12.5),
                                           ),
                                         ],
@@ -562,7 +563,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               gradient: kCardGrad,
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(kCardRadius),
                               border: Border.all(color: kGlassBorder),
                             ),
                             child: Row(
@@ -583,8 +584,8 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                               on
                                                   ? 'Master switch: ON'
                                                   : 'Master switch: OFF',
-                                              style: const TextStyle(
-                                                color: Color(0xFFEAF6FF),
+                                              style: TextStyle(
+                                                color: kNameText,
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -599,7 +600,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                         on
                                             ? 'Teachers can do everything: mark at any time, pick any date or time, and edit or delete records.'
                                             : 'Turn on the options below one by one to give teachers only that ability.',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             color: kMuted, fontSize: 12.5),
                                       ),
                                     ],
@@ -607,6 +608,60 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 _permSwitch(on, (v) => setPerms({kPermMaster: v})),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Students can see attendance switch
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: kCardGrad,
+                              borderRadius: BorderRadius.circular(kCardRadius),
+                              border: Border.all(color: kGlassBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const IconBadge(
+                                    icon: Icons.school_outlined, size: 40),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              studentsSee
+                                                  ? 'Student view: ON'
+                                                  : 'Student view: OFF',
+                                              style: TextStyle(
+                                                color: kNameText,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const _PermChip('STUDENTS'),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        studentsSee
+                                            ? 'Students can see their attendance.'
+                                            : 'Students cannot see any attendance. It stays hidden until you turn this on.',
+                                        style: TextStyle(
+                                            color: kMuted, fontSize: 12.5),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _permSwitch(studentsSee,
+                                    (v) => setPerms({kPermStudentsSee: v})),
                               ],
                             ),
                           ),
@@ -635,7 +690,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                           const SizedBox(height: 4),
                                           Text(
                                             _permSubtitle(it.key),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: kMuted, fontSize: 12.5),
                                           ),
                                         ],
@@ -684,7 +739,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
               ? kAccent.withValues(alpha: 0.6)
               : kAccent;
         }
-        return const Color(0x33FFFFFF);
+        return kFillHi;
       }),
     );
   }
@@ -773,7 +828,7 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
             if (!claim)
               HeaderTile(
                 icon: Icons.logout,
-                color: Colors.white,
+                color: kText,
                 tile: false,
                 tooltip: 'Logout',
                 onTap: () => confirmAndLogout(context),
@@ -838,14 +893,14 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                 ),
                                 if (_isAdmin && !claim) ...[
                                   IconButton(
-                                    icon: const Icon(Icons.edit_outlined,
+                                    icon: Icon(Icons.edit_outlined,
                                         color: kAccent),
                                     tooltip: 'Rename department',
                                     onPressed: () => _showRenameDepartmentDialog(
                                         deptId, deptName),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline,
+                                    icon: Icon(Icons.delete_outline,
                                         color: kAbsent),
                                     tooltip: 'Delete department',
                                     onPressed: () => _confirmDeleteDepartment(
@@ -853,14 +908,14 @@ class _DepartmentsScreenState extends State<DepartmentsScreen> {
                                   ),
                                 ] else if (_isAdmin)
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline,
+                                    icon: Icon(Icons.delete_outline,
                                         color: kAbsent),
                                     tooltip: 'Delete department',
                                     onPressed: () => _confirmDeleteDepartment(
                                         deptId, deptName),
                                   )
                                 else
-                                  const Icon(Icons.chevron_right, color: kMuted),
+                                  Icon(Icons.chevron_right, color: kMuted),
                               ],
                             ),
                           );
@@ -946,7 +1001,7 @@ class SectionsScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.only(top: 8, bottom: 90),
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Text('Choose a section',
                     style: TextStyle(color: kMuted, fontSize: 14)),
@@ -967,7 +1022,7 @@ class SectionsScreen extends StatelessWidget {
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [kAccent, kAccent2],
@@ -984,7 +1039,7 @@ class SectionsScreen extends StatelessWidget {
                       Expanded(
                         child: Text('Section $sec', style: kNameStyle),
                       ),
-                      const Icon(Icons.chevron_right, color: kMuted),
+                      Icon(Icons.chevron_right, color: kMuted),
                     ],
                   ),
                 ),
@@ -1023,7 +1078,7 @@ class SemestersScreen extends StatelessWidget {
               decoration: const InputDecoration(labelText: 'Semester name'),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Only the name changes — students, subjects and attendance remain under this semester.',
               style: TextStyle(color: kMuted, fontSize: 12),
             ),
@@ -1140,7 +1195,7 @@ class SemestersScreen extends StatelessWidget {
               return ListView(
                 padding: const EdgeInsets.only(top: 8, bottom: 90),
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
                     child: Text('Choose a semester',
                         style: TextStyle(color: kMuted, fontSize: 14)),
@@ -1169,14 +1224,14 @@ class SemestersScreen extends StatelessWidget {
                             ),
                             if (AppSession.isAdmin)
                               IconButton(
-                                icon: const Icon(Icons.edit_outlined,
+                                icon: Icon(Icons.edit_outlined,
                                     color: kMuted),
                                 tooltip: 'Rename semester',
                                 onPressed: () =>
                                     _editLabelDialog(context, sem, label),
                               )
                             else
-                              const Icon(Icons.chevron_right, color: kMuted),
+                              Icon(Icons.chevron_right, color: kMuted),
                           ],
                         ),
                       );
@@ -1223,7 +1278,7 @@ class SubjectsScreen extends StatelessWidget {
                 showSnack(context, "Deleted subject '$subjectName'");
               }
             },
-            child: const Text('Delete', style: TextStyle(color: kAbsent)),
+            child: Text('Delete', style: TextStyle(color: kAbsent)),
           ),
         ],
       ),
@@ -1314,35 +1369,7 @@ class SubjectsScreen extends StatelessWidget {
                 ),
               ),
             ),
-          if (isAdmin)
-            HeaderTile(
-              icon: Icons.sync_rounded,
-              tooltip: 'Rebuild summaries (everything)',
-              onTap: () async {
-                // Keep the messenger, so messages show even if screen closes.
-                final messenger = ScaffoldMessenger.of(context);
-                summaryRebuildFails = 0;
-                showStickySnack(messenger,
-                    'Rebuilding summaries for everything... this can take a while');
-                try {
-                  final n = await rebuildAllSummaries();
-                  if (summaryRebuildFails > 0) {
-                    showStickySnack(
-                        messenger,
-                        'Rebuild had errors ($summaryRebuildFails failed). '
-                        '$n subject(s) done. Please try again.',
-                        color: Colors.red.shade700);
-                  } else {
-                    showStickySnack(messenger,
-                        'Summaries rebuilt for $n subject(s) in all departments',
-                        color: Colors.green.shade700);
-                  }
-                } catch (e) {
-                  showStickySnack(messenger, 'Rebuild failed: $e',
-                      color: Colors.red.shade700);
-                }
-              },
-            ),
+          if (isAdmin) const SyncSpinButton(),
         ],
       ),
       floatingActionButton: isAdmin
@@ -1423,25 +1450,25 @@ class SubjectsScreen extends StatelessWidget {
                     ),
                     if (isAdmin) ...[
                       IconButton(
-                        icon: const Icon(Icons.edit_outlined, color: kAccent),
+                        icon: Icon(Icons.edit_outlined, color: kAccent),
                         tooltip: 'Rename subject',
                         onPressed: () =>
                             _showRenameSubjectDialog(context, subjectName),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete_outline, color: kAbsent),
+                        icon: Icon(Icons.delete_outline, color: kAbsent),
                         tooltip: 'Delete subject',
                         onPressed: () =>
                             _confirmDeleteSubject(context, subjectName),
                       ),
                     ] else if (isMine)
                       IconButton(
-                        icon: const Icon(Icons.logout, color: kMuted),
+                        icon: Icon(Icons.logout, color: kMuted),
                         tooltip: 'Leave this subject',
                         onPressed: () => unclaimSubject(context, sem, subjectName),
                       )
                     else if (!takenByOther)
-                      const Icon(Icons.add_circle_outline, color: kAccent),
+                      Icon(Icons.add_circle_outline, color: kAccent),
                   ],
                 ),
               );
@@ -1485,10 +1512,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   Timer? _approvalTimer;
   bool _wasOffline = false;
+  // Subjects that already have attendance saved today (from local SQLite).
+  Set<String> _takenToday = {};
+
+  Future<void> _loadToday() async {
+    final s = await subjectsTakenOn(DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    if (mounted) setState(() => _takenToday = s);
+  }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadToday());
     unawaited(AppSession.recheckTeacher());
     _approvalTimer = Timer.periodic(const Duration(minutes: 30),
         (_) => unawaited(AppSession.recheckTeacher()));
@@ -1535,7 +1570,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
     }
     final label = (await safeGetDocOrNull(sem.doc))?.data()?['label']?.toString();
     if (!context.mounted) return;
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => SubjectAttendanceScreen(
@@ -1547,6 +1582,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         ),
       ),
     );
+    unawaited(_loadToday());
   }
 
   Widget _buildList(BuildContext context, List<Map<String, String>> raw) {
@@ -1571,17 +1607,33 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         final subject = c['subject'] ?? '';
         final sem = SemRef(dept, section, semId);
 
-        const chipStyle = TextStyle(
+        final chipStyle = TextStyle(
             color: kLabelBlue, fontSize: 11, fontWeight: FontWeight.w700);
         Widget chip(Widget child) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
-                color: kAccent2.withValues(alpha: 0.28),
+                color: kAccent2.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: kAccentLine.withValues(alpha: 0.7)),
               ),
               child: child,
             );
+
+        // Today's status: saved attendance today = green, otherwise amber.
+        Widget statusChip(bool taken) {
+          final c = taken ? kMint : kAmber;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: c.withValues(alpha: 0.7)),
+            ),
+            child: Text(taken ? 'Taken today' : 'Pending',
+                style: TextStyle(
+                    color: c, fontSize: 11, fontWeight: FontWeight.w700)),
+          );
+        }
 
         // Long-press a card to leave the subject (the arrow opens it).
         return GestureDetector(
@@ -1603,7 +1655,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                               fontSize: 14.5, letterSpacing: 0.3)),
                       const SizedBox(height: 2),
                       Text(dept,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: kMuted,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500)),
@@ -1615,13 +1667,14 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                         children: [
                           chip(Text('Section $section', style: chipStyle)),
                           chip(SemLabelText(sem: sem, style: chipStyle)),
+                          statusChip(_takenToday.contains('$dept|$section|$semId|$subject')),
                         ],
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.logout, color: kMuted, size: 20),
+                  icon: Icon(Icons.logout, color: kMuted, size: 20),
                   tooltip: 'Leave this subject',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => unclaimSubject(context, sem, subject),
@@ -1630,11 +1683,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                   width: 30,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: const Color(0x1AFFFFFF),
+                    color: kFillMid,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: kGlassBorder),
                   ),
-                  child: const Icon(Icons.chevron_right_rounded,
+                  child: Icon(Icons.chevron_right_rounded,
                       color: kMuted, size: 20),
                 ),
               ],
@@ -1663,12 +1716,16 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
             height: 46,
             decoration: BoxDecoration(
               gradient: filled
-                  ? const LinearGradient(colors: [kAccent, kAccent2])
+                  ? LinearGradient(colors: [kAccent, kAccent2])
                   : null,
               borderRadius: BorderRadius.circular(14),
+              color: !filled && _pal.light
+                  ? kAccent.withValues(alpha: 0.14)
+                  : null,
               border: filled ? null : Border.all(color: kAccentLine),
             ),
-            child: Icon(icon, color: Colors.white),
+            child: Icon(icon,
+                color: !filled && _pal.light ? kAccent2 : Colors.white),
           ),
         ),
       );
@@ -1693,7 +1750,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                       width: 44,
                       height: 44,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(colors: [kAccent, kAccent2]),
                       ),
@@ -1708,7 +1765,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Welcome back',
+                          Text('Welcome back',
                               style: TextStyle(color: kMuted, fontSize: 12.5)),
                           Text(name,
                               maxLines: 2,
@@ -1741,7 +1798,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 2),
             child: Row(
               children: [
-                const Text('MY CLASSES',
+                Text('MY CLASSES',
                     style: TextStyle(
                         color: kLabelBlue,
                         fontSize: 11.5,
@@ -1749,7 +1806,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                         letterSpacing: 1.4)),
                 const Spacer(),
                 Text('$count ${count == 1 ? 'class' : 'classes'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: kMuted,
                         fontSize: 12,
                         fontWeight: FontWeight.w500)),
@@ -1897,4 +1954,81 @@ String _cleanImportedName(String raw) {
   s = s.replaceFirst(RegExp(r'^\d{1,6}\s+(?=\p{L})', unicode: true), '');
   s = s.replaceAll(RegExp(r'^[\s,;:\-\u2013]+|[\s,;:\-\u2013]+$'), '');
   return s.trim();
+}
+
+// Sync button with a spinning icon while the rebuild runs. The icon always stops
+// (success, error or exception) and the button ignores taps while syncing.
+class SyncSpinButton extends StatefulWidget {
+  const SyncSpinButton({super.key});
+
+  @override
+  State<SyncSpinButton> createState() => _SyncSpinButtonState();
+}
+
+class _SyncSpinButtonState extends State<SyncSpinButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+      vsync: this, duration: const Duration(seconds: 1));
+  bool _syncing = false;
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sync() async {
+    if (_syncing) return;
+    // Keep the messenger, so the message shows even if the screen closes.
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _syncing = true);
+    _spin.repeat();
+    var ok = false;
+    try {
+      summaryRebuildFails = 0;
+      await rebuildAllSummaries();
+      ok = summaryRebuildFails == 0;
+    } catch (e) {
+      debugPrint('Sync error: $e');
+    } finally {
+      if (mounted) {
+        _spin.stop();
+        _spin.reset();
+        setState(() => _syncing = false);
+      }
+    }
+    messenger.showSnackBar(SnackBar(
+      content: Text(ok
+          ? 'Sync completed successfully.'
+          : 'Sync failed. Please check your connection and try again.'),
+      backgroundColor: ok ? const Color(0xFF0E8F7E) : kAbsent2,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(12);
+    return Tooltip(
+      message: 'Rebuild summaries (everything)',
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(gradient: kTileGrad, borderRadius: r),
+          child: InkWell(
+            borderRadius: r,
+            onTap: _syncing ? null : _sync,
+            child: Center(
+              child: RotationTransition(
+                turns: _spin,
+                child: const Icon(Icons.sync_rounded,
+                    color: Colors.white, size: 20),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

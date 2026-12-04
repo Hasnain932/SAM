@@ -37,7 +37,10 @@ class AppSession {
     await p.setString('session_kind', kind);
     await p.setString('session_teacher_id', teacherId);
     await p.setString('session_teacher_name', teacherName);
-    await p.setString('session_student', student.isEmpty ? '' : jsonEncode(student));
+    await p.setString(
+      'session_student',
+      student.isEmpty ? '' : jsonEncode(student),
+    );
   }
 
   static Future<void> loginTeacher(String id, String name) async {
@@ -116,9 +119,9 @@ class AppSession {
   static Future<void> _anon() async {
     try {
       if (FirebaseAuth.instance.currentUser == null) {
-        await FirebaseAuth.instance
-            .signInAnonymously()
-            .timeout(const Duration(seconds: 6));
+        await FirebaseAuth.instance.signInAnonymously().timeout(
+          const Duration(seconds: 6),
+        );
       }
     } catch (e) {
       debugPrint('auth_screens.dart:95: $e');
@@ -142,17 +145,20 @@ class AppSession {
 
   static Future<bool> _doSignIn() async {
     try {
-      if (DateTime.now().difference(_authFailAt) < const Duration(seconds: 20)) {
+      if (DateTime.now().difference(_authFailAt) <
+          const Duration(seconds: 20)) {
         return false;
       }
       if (!await _isOnline()) return false;
-      await FirebaseAuth.instance
-          .signInAnonymously()
-          .timeout(const Duration(seconds: 8));
+      await FirebaseAuth.instance.signInAnonymously().timeout(
+        const Duration(seconds: 8),
+      );
       return FirebaseAuth.instance.currentUser != null;
     } catch (e) {
       _authFailAt = DateTime.now();
-      lastAuthError = e is FirebaseException ? e.code : e.runtimeType.toString();
+      lastAuthError = e is FirebaseException
+          ? e.code
+          : e.runtimeType.toString();
       debugPrint('ensureSignedIn failed: $e');
       return false;
     }
@@ -203,7 +209,8 @@ Future<void> confirmAndLogout(BuildContext context) async {
       builder: (context) => AlertDialog(
         title: const Text('No internet'),
         content: const Text(
-            'You are offline. If you log out now, you will not be able to log back in until internet is restored. Log out anyway?'),
+          'You are offline. If you log out now, you will not be able to log back in until internet is restored. Log out anyway?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -220,6 +227,7 @@ Future<void> confirmAndLogout(BuildContext context) async {
   }
   await AppSession.logout();
 }
+
 // Root gate: shows the right screen based on the login status
 class RootGate extends StatelessWidget {
   const RootGate({super.key});
@@ -253,13 +261,15 @@ class RootGate extends StatelessWidget {
             if (AppSession.kind == 'student') {
               AppSession.isAdmin = false;
               return StudentHomeScreen(
-                  key: ValueKey('student-${AppSession.student['u']}'));
+                key: ValueKey('student-${AppSession.student['u']}'),
+              );
             }
             if (AppSession.kind == 'teacher') {
               AppSession.isAdmin = false;
               // Teacher home = only the subjects this teacher has claimed.
-              return TeacherHomeScreen(
-                  key: ValueKey('teacher-${AppSession.teacherId}'));
+              return TeacherShell(
+                key: ValueKey('teacher-${AppSession.teacherId}'),
+              );
             }
             AppSession.isAdmin = false;
             return const WelcomeScreen();
@@ -269,6 +279,7 @@ class RootGate extends StatelessWidget {
     );
   }
 }
+
 // Welcome screen (Admin Login / Teacher Login)
 // Brand on top, sign-in sheet at the bottom.
 class WelcomeScreen extends StatelessWidget {
@@ -278,7 +289,7 @@ class WelcomeScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0x14FFFFFF),
+        color: _pal.light ? kSurface : kFillLo,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: kGlassBorder),
       ),
@@ -287,33 +298,49 @@ class WelcomeScreen extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: kAccent),
           const SizedBox(width: 5),
-          Text(label,
-              style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text(label, style: TextStyle(color: kText, fontSize: 12)),
         ],
       ),
     );
   }
 
-  Widget _glass(Widget child,
-      {EdgeInsets padding = const EdgeInsets.all(12), double radius = 20}) {
+  Widget _glass(
+    Widget child, {
+    EdgeInsets padding = const EdgeInsets.all(12),
+    double radius = 20,
+  }) {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: const Color(0x1AFFFFFF),
+        color: _pal.light ? kSurface : kFillMid,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: kGlassBorder),
+        boxShadow: _pal.light
+            ? [
+                BoxShadow(
+                  color: kAccent2.withValues(alpha: 0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
       ),
       child: child,
     );
   }
 
-  Widget _studentRow(String name, Color c1, Color c2) {
+  Widget _studentRow(String name, Color c1, Color c2, double c) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      margin: EdgeInsets.only(bottom: 8 * c),
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10 * c),
       decoration: BoxDecoration(
-        color: const Color(0x33000000),
+        color: _pal.light
+            ? c2.withValues(alpha: 0.12)
+            : const Color(0x33000000),
         borderRadius: BorderRadius.circular(12),
+        border: _pal.light
+            ? Border.all(color: c2.withValues(alpha: 0.35))
+            : null,
       ),
       child: Row(
         children: [
@@ -328,20 +355,18 @@ class WelcomeScreen extends StatelessWidget {
                 colors: [c1, c2],
               ),
               boxShadow: [
-                BoxShadow(
-                  color: c2.withValues(alpha: 0.16),
-                  blurRadius: 4,
-                ),
+                BoxShadow(color: c2.withValues(alpha: 0.16), blurRadius: 4),
               ],
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600)),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -355,11 +380,14 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Text('P',
-                style: TextStyle(
-                    color: kAccent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700)),
+            child: Text(
+              'P',
+              style: TextStyle(
+                color: kAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -367,34 +395,32 @@ class WelcomeScreen extends StatelessWidget {
   }
 
   Widget _bar(double h, Color top, Color bottom) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2.5),
-          child: Container(
-            height: h,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [top, bottom],
-              ),
-              borderRadius: BorderRadius.circular(5),
-              boxShadow: [
-                BoxShadow(
-                  color: bottom.withValues(alpha: 0.45),
-                  blurRadius: 10,
-                ),
-              ],
-            ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2.5),
+      child: Container(
+        height: h,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, bottom],
           ),
+          borderRadius: BorderRadius.circular(5),
+          boxShadow: [
+            BoxShadow(color: bottom.withValues(alpha: 0.25), blurRadius: 8),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
-  Widget _hero() {
-    const cap = TextStyle(
-        color: kMuted,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.1);
+  Widget _hero(double c) {
+    final cap = TextStyle(
+      color: kMuted,
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.1,
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -408,22 +434,37 @@ class WelcomeScreen extends StatelessWidget {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
+                    children: [
                       Text('QUICK MARKING', style: cap),
-                      Text('3/3',
-                          style: TextStyle(
-                              color: kAccent,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700)),
+                      Text(
+                        '3/3',
+                        style: TextStyle(
+                          color: kAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  _studentRow('Hasnain', const Color(0xFF7DD3FC),
-                      const Color(0xFF0EA5E9)),
-                  _studentRow('Awais', const Color(0xFFA5B4FC),
-                      const Color(0xFF6366F1)),
-                  _studentRow('Fahad', const Color(0xFF5EEAD4),
-                      const Color(0xFF0D9488)),
+                  SizedBox(height: 10 * c),
+                  _studentRow(
+                    'Hasnain',
+                    const Color(0xFF7DD3FC),
+                    const Color(0xFF0EA5E9),
+                    c,
+                  ),
+                  _studentRow(
+                    'Awais',
+                    const Color(0xFF93C5FD),
+                    const Color(0xFF3B82F6),
+                    c,
+                  ),
+                  _studentRow(
+                    'Fahad',
+                    const Color(0xFF5EEAD4),
+                    const Color(0xFF0D9488),
+                    c,
+                  ),
                 ],
               ),
               radius: 24,
@@ -446,8 +487,7 @@ class WelcomeScreen extends StatelessWidget {
                         height: 26,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                              colors: [kViolet, kAccent2]),
+                          gradient: LinearGradient(colors: [kViolet, kAccent2]),
                           boxShadow: [
                             BoxShadow(
                               color: kViolet.withValues(alpha: 0.16),
@@ -460,16 +500,22 @@ class WelcomeScreen extends StatelessWidget {
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('Marked',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700)),
-                            Text('Present',
-                                style: TextStyle(
-                                    color: kAccent,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700)),
+                          children: [
+                            Text(
+                              'Marked',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'Present',
+                              style: TextStyle(
+                                color: kAccent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -478,7 +524,7 @@ class WelcomeScreen extends StatelessWidget {
                   radius: 18,
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12 * c),
               Floaty(
                 dy: 3,
                 phase: 0.75,
@@ -486,23 +532,38 @@ class WelcomeScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('THIS WEEK', style: cap),
-                      const SizedBox(height: 10),
+                      Text('THIS WEEK', style: cap),
+                      SizedBox(height: 10 * c),
                       SizedBox(
-                        height: 56,
+                        height: 56 * c,
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            _bar(22, const Color(0xFF38BDF8),
-                                const Color(0xFF0284C7)),
-                            _bar(36, const Color(0xFF818CF8),
-                                const Color(0xFF4F46E5)),
-                            _bar(30, const Color(0xFF5EEAD4),
-                                const Color(0xFF0D9488)),
-                            _bar(54, const Color(0xFF3B82F6),
-                                const Color(0xFF1D4ED8)),
-                            _bar(46, const Color(0xFF22D3EE),
-                                const Color(0xFF0891B2)),
+                            _bar(
+                              22 * c,
+                              const Color(0xFF38BDF8),
+                              const Color(0xFF0284C7),
+                            ),
+                            _bar(
+                              36 * c,
+                              const Color(0xFF60A5FA),
+                              const Color(0xFF2563EB),
+                            ),
+                            _bar(
+                              30 * c,
+                              const Color(0xFF5EEAD4),
+                              const Color(0xFF0D9488),
+                            ),
+                            _bar(
+                              54 * c,
+                              const Color(0xFF3B82F6),
+                              const Color(0xFF1D4ED8),
+                            ),
+                            _bar(
+                              46 * c,
+                              const Color(0xFF22D3EE),
+                              const Color(0xFF0891B2),
+                            ),
                           ],
                         ),
                       ),
@@ -520,18 +581,12 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void openAdmin() => Navigator.push(
-          context,
-          _fadeRoute((_) => const AdminLoginScreen()),
-        );
-    void openTeacher() => Navigator.push(
-          context,
-          _fadeRoute((_) => const TeacherAuthScreen()),
-        );
-    void openStudent() => Navigator.push(
-          context,
-          _fadeRoute((_) => const StudentLoginScreen()),
-        );
+    void openAdmin() =>
+        Navigator.push(context, _fadeRoute((_) => const AdminLoginScreen()));
+    void openTeacher() =>
+        Navigator.push(context, _fadeRoute((_) => const TeacherAuthScreen()));
+    void openStudent() =>
+        Navigator.push(context, _fadeRoute((_) => const StudentLoginScreen()));
     return Scaffold(
       body: Stack(
         children: [
@@ -543,88 +598,119 @@ class WelcomeScreen extends StatelessWidget {
             // phone the whole block shrinks a little (scaleDown) instead.
             child: LayoutBuilder(
               builder: (context, box) {
-                final inner = box.maxWidth - 44;
+                // c = how much to tighten the up/down spacing and sizes.
+                // Tall phone: c = 1 (nothing changes). Short phone: c gets
+                // smaller, so height shrinks but the WIDTH stays full.
+                const double c = 1.0;
+                // k < 1 on a short phone: the page is laid out 1/k wider and then
+                // scaled by k, so it fills the full width AND fits the height.
+                final double k =
+                    ((box.maxHeight - 20) / 860).clamp(0.6, 1.0).toDouble();
+                final side = box.maxWidth < 380 ? 18.0 : 22.0;
+                final inner = box.maxWidth - side * 2;
                 final w = inner > 480 ? 480.0 : inner;
+                final lw = w / k; // width the page is laid out at
                 return Align(
                   alignment: Alignment.center,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
+                    padding: EdgeInsets.fromLTRB(side, 6, side, 14),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: SizedBox(
-                        width: w,
+                        width: lw,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              children: const [
-                                IconBadge(icon: Icons.school_rounded, size: 36),
-                                SizedBox(width: 12),
-                                Text('SAM',
-                                    style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 6)),
+                              children: [
+                                _SamLogo(size: 44 * (0.7 + 0.3 * c)),
+                                const SizedBox(width: 12),
+                                const Text(
+                                  'SAM',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 6,
+                                  ),
+                                ),
                               ],
                             ),
-                            const SizedBox(height: 24),
-                            _hero(),
-                            const SizedBox(height: 18),
+                            SizedBox(height: 24 * c),
+                            _hero(c),
+                            SizedBox(height: 18 * c),
                             Floaty(
                               dy: 2,
                               phase: 0.2,
                               child: _glass(
-                                const Text('Exported to Excel',
-                                    style: TextStyle(
-                                        color: kAccent,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700)),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 7),
+                                Text(
+                                  'Exported to Excel',
+                                  style: TextStyle(
+                                    color: kAccent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7 * c,
+                                ),
                                 radius: 20,
                               ),
                             ),
-                            const SizedBox(height: 26),
-                            const Text('Attendance,',
-                                style: TextStyle(
-                                    fontSize: 31,
-                                    height: 1.1,
-                                    fontWeight: FontWeight.w800)),
-                            ShaderMask(
-                              shaderCallback: (r) => const LinearGradient(
-                                      colors: [kAccent, kViolet])
-                                  .createShader(r),
-                              child: const Text('done in seconds.',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 31,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w800)),
+                            SizedBox(height: 26 * c),
+                            Text(
+                              'Attendance,',
+                              style: TextStyle(
+                                fontSize: 31 * (0.85 + 0.15 * c),
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                            const SizedBox(height: 10),
-                            const Text(
-                                'Smart, fast and reliable. Mark, track and export for your whole university.',
-                                style: TextStyle(color: kMuted, fontSize: 13.5)),
-                            const SizedBox(height: 26),
+                            ShaderMask(
+                              shaderCallback: (r) => LinearGradient(
+                                colors: [kAccent2, kAccent, kMint],
+                              ).createShader(r),
+                              child: Text(
+                                'done in seconds.',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 31 * (0.85 + 0.15 * c),
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 10 * c),
+                            Text(
+                              'Smart, fast and reliable. Mark, track and export for your whole university.',
+                              style: TextStyle(color: kMuted, fontSize: 13.5),
+                            ),
+                            SizedBox(height: 26 * c),
                             _RoleSelector(
                               onAdmin: openAdmin,
                               onTeacher: openTeacher,
                               onStudent: openStudent,
+                              c: c,
                             ),
-                            const SizedBox(height: 24),
+                            SizedBox(height: 24 * c),
                             SizedBox(
-                              width: w,
-                              child: Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  _chip(Icons.bolt_outlined, 'Quick marking'),
-                                  _chip(Icons.description_outlined,
-                                      'Excel export'),
-                                  _chip(Icons.cloud_off_outlined, 'Offline'),
-                                ],
+                              width: lw,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _chip(Icons.bolt_outlined, 'Quick marking'),
+                                    const SizedBox(width: 8),
+                                    _chip(
+                                      Icons.description_outlined,
+                                      'Excel export',
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _chip(Icons.cloud_off_outlined, 'Offline'),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -647,10 +733,12 @@ class _RoleSelector extends StatefulWidget {
   final VoidCallback onAdmin;
   final VoidCallback onTeacher;
   final VoidCallback onStudent;
+  final double c; // 1 = normal, smaller = tighter up/down on short phones
   const _RoleSelector({
     required this.onAdmin,
     required this.onTeacher,
     required this.onStudent,
+    this.c = 1.0,
   });
 
   @override
@@ -687,15 +775,15 @@ class _RoleSelectorState extends State<_RoleSelector> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.symmetric(vertical: 10 * widget.c),
           decoration: BoxDecoration(
             gradient: sel ? kTileGrad : null,
             borderRadius: BorderRadius.circular(16),
             boxShadow: sel
                 ? [
                     BoxShadow(
-                      color: kAccent2.withValues(alpha: 0.35),
-                      blurRadius: 10,
+                      color: kAccent2.withValues(alpha: 0.20),
+                      blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
                   ]
@@ -726,31 +814,34 @@ class _RoleSelectorState extends State<_RoleSelector> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 8),
-          child: Text('CHOOSE YOUR ROLE',
-              style: TextStyle(
-                  color: kLabelBlue,
-                  fontSize: 11.5,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700)),
+        Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 8 * widget.c),
+          child: Text(
+            'CHOOSE YOUR ROLE',
+            style: TextStyle(
+              color: kLabelBlue,
+              fontSize: 11.5,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0x4D0A0F2E),
+            color: kFieldFill,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: kGlassBorder),
           ),
           child: Row(children: [for (var i = 0; i < 3; i++) _seg(i)]),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12 * widget.c),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
           child: Container(
             key: ValueKey(_i),
             width: double.infinity,
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(10 * (0.7 + 0.3 * widget.c)),
             decoration: BoxDecoration(
               color: kGlass,
               borderRadius: BorderRadius.circular(18),
@@ -772,12 +863,18 @@ class _RoleSelectorState extends State<_RoleSelector> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_names[_i],
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text(
+                        _names[_i],
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(_desc[_i],
-                          style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                      Text(
+                        _desc[_i],
+                        style: TextStyle(color: kMuted, fontSize: 12.5),
+                      ),
                     ],
                   ),
                 ),
@@ -785,15 +882,15 @@ class _RoleSelectorState extends State<_RoleSelector> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: 14 * widget.c),
         SizedBox(
           width: double.infinity,
-          height: 50,
+          height: 50 * (0.85 + 0.15 * widget.c),
           child: GradPill(
             label: 'Continue as ${_names[_i]}',
             onTap: _go,
             expand: true,
-            height: 50,
+            height: 50 * (0.85 + 0.15 * widget.c),
             radius: 18,
             fontSize: 16,
           ),
@@ -803,19 +900,57 @@ class _RoleSelectorState extends State<_RoleSelector> {
   }
 }
 
-// Faint concentric rings behind the brand on the welcome screen.
+// Soft glowing orbs + a few tiny sparkles behind the welcome screen and the
+// Admin / Teacher / Student login pages (the name is kept so every place that
+// already uses it picks up the new look).
 class _BrandRingsPainter extends CustomPainter {
   const _BrandRingsPainter();
 
+  // (x, y) as a fraction of the screen, radius as a fraction of the width.
+  static const _orbs = <List<double>>[
+    [0.17, 0.15, 0.55], // sky blue, top left
+    [0.90, 0.40, 0.52], // soft sky blue, right
+    [0.20, 0.71, 0.55], // blue, left
+    [0.88, 0.90, 0.50], // sky blue, bottom right
+  ];
+  static const _orbColors = <Color>[
+    Color(0xFF78C8F5),
+    Color(0xFF8CC4F8),
+    Color(0xFF78A0F5),
+    Color(0xFF78CDF5),
+  ];
+  static const _orbAlpha = <double>[0.55, 0.45, 0.40, 0.50];
+
+  // Tiny sparkles: x, y (fractions) and radius in logical pixels.
+  static const _dots = <List<double>>[
+    [0.86, 0.065, 2.5], [0.76, 0.145, 2.0], [0.97, 0.26, 3.0],
+    [0.76, 0.225, 1.5], [0.10, 0.39, 2.0], [0.62, 0.34, 2.5],
+    [0.55, 0.36, 1.5], [0.30, 0.31, 2.0], [0.90, 0.70, 2.0],
+    [0.45, 0.55, 2.5], [0.05, 0.62, 1.5], [0.70, 0.59, 2.0],
+    [0.35, 0.93, 2.5], [0.62, 0.95, 2.0], [0.15, 0.88, 1.5],
+    [0.80, 0.80, 3.0], [0.50, 0.08, 1.5], [0.25, 0.05, 2.0],
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = Colors.white.withValues(alpha: 0.07);
-    for (final r in const [120.0, 200.0, 280.0, 360.0]) {
-      canvas.drawCircle(c, r, p);
+    for (var i = 0; i < _orbs.length; i++) {
+      final o = _orbs[i];
+      final c = Offset(size.width * o[0], size.height * o[1]);
+      final r = size.width * o[2];
+      final col = _orbColors[i];
+      final paint = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            col.withValues(alpha: _orbAlpha[i]),
+            col.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: c, radius: r));
+      canvas.drawCircle(c, r, paint);
+    }
+    final dot = Paint()..color = Colors.white.withValues(alpha: 0.7);
+    for (final d in _dots) {
+      canvas.drawCircle(
+          Offset(size.width * d[0], size.height * d[1]), d[2], dot);
     }
   }
 
@@ -880,8 +1015,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         final lock = _hiddenLockUntil;
         if (lock != null && DateTime.now().isBefore(lock)) {
           final mins = lock.difference(DateTime.now()).inMinutes + 1;
-          setState(() =>
-              _errorMessage = "Too many attempts. Try again in $mins min.");
+          setState(
+            () => _errorMessage = "Too many attempts. Try again in $mins min.",
+          );
           return;
         }
         final ok = await _checkHiddenAdmin(id, password);
@@ -951,7 +1087,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               _errorMessage!,
-              style: const TextStyle(color: kAbsent),
+              style: TextStyle(color: kAbsent),
               textAlign: TextAlign.center,
             ),
           ),
@@ -967,9 +1103,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
               _isLogin = !_isLogin;
               _errorMessage = null;
             }),
-            child: Text(_isLogin
-                ? "Don't have an account? Sign up"
-                : "Already have an account? Login"),
+            child: Text(
+              _isLogin
+                  ? "Don't have an account? Sign up"
+                  : "Already have an account? Login",
+            ),
           ),
         ],
       ],
@@ -1015,8 +1153,10 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
       return;
     }
     if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(username)) {
-      setState(() => _error =
-          'Username can only contain letters, numbers, dots, dashes or underscores');
+      setState(
+        () => _error =
+            'Username can only contain letters, numbers, dots, dashes or underscores',
+      );
       return;
     }
 
@@ -1037,9 +1177,11 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
           // A missing doc that came from the cache (or a failed read) does not
           // prove the account is missing, so do not say so.
           final unsure = snap == null || snap.metadata.isFromCache;
-          setState(() => _error = unsure
-              ? 'Could not load your account. Please check your internet and try again.'
-              : 'Account not found. Please sign up first.');
+          setState(
+            () => _error = unsure
+                ? 'Could not load your account. Please check your internet and try again.'
+                : 'Account not found. Please sign up first.',
+          );
           return;
         }
         final data = snap.data() ?? {};
@@ -1051,8 +1193,12 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
         bool passOk;
         bool needUpgrade = false;
         if (storedHash.isNotEmpty) {
-          passOk = _teacherPwHash(
-                  id, (data['pw_salt'] ?? '').toString(), password) ==
+          passOk =
+              _teacherPwHash(
+                id,
+                (data['pw_salt'] ?? '').toString(),
+                password,
+              ) ==
               storedHash;
         } else {
           passOk = legacyPlain.isNotEmpty && legacyPlain == password;
@@ -1067,13 +1213,15 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
         // (created before this feature) count as approved.
         final status = teacherStatusOf(data);
         if (status == 'pending') {
-          setState(() =>
-              _error = 'Your account is waiting for admin approval.');
+          setState(
+            () => _error = 'Your account is waiting for admin approval.',
+          );
           return;
         }
         if (status == 'denied') {
-          setState(() =>
-              _error = 'Your account request was rejected by the admin.');
+          setState(
+            () => _error = 'Your account request was rejected by the admin.',
+          );
           return;
         }
         if (needUpgrade) {
@@ -1103,8 +1251,10 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
             // Slow network: Firestore keeps the write and sends it later.
           } on FirebaseException catch (e) {
             debugPrint('teacher sign up failed: ${e.code}');
-            setState(() => _error =
-                'Could not create the account (${e.code}). Please try again.');
+            setState(
+              () => _error =
+                  'Could not create the account (${e.code}). Please try again.',
+            );
             return;
           }
         } else {
@@ -1118,15 +1268,19 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
             _passwordController.clear();
             _error = null;
           });
-          showSnack(context,
-              'Account created. You can log in after the admin approves it.');
+          showSnack(
+            context,
+            'Account created. You can log in after the admin approves it.',
+          );
         }
         return;
       }
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (_) {
-      setState(() => _error =
-          'No saved data on this device. Please try once with an internet connection.');
+      setState(
+        () => _error =
+            'No saved data on this device. Please try once with an internet connection.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1168,9 +1322,11 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(_error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: kAbsent)),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: kAbsent),
+            ),
           ),
         GradientButton(
           label: _isLogin ? 'Login' : 'Create Account',
@@ -1183,20 +1339,29 @@ class _TeacherAuthScreenState extends State<TeacherAuthScreen> {
             _isLogin = !_isLogin;
             _error = null;
           }),
-          child: Text.rich(TextSpan(
-            style: const TextStyle(
-                color: kAccent, fontSize: 14, fontWeight: FontWeight.w600),
-            children: [
-              TextSpan(
-                  text: _isLogin ? 'New teacher? ' : 'Already have an account? '),
-              TextSpan(
-                text: _isLogin ? 'Sign up' : 'Login',
-                style: const TextStyle(
-                    decoration: TextDecoration.underline,
-                    decorationColor: kAccent),
+          child: Text.rich(
+            TextSpan(
+              style: TextStyle(
+                color: kAccent,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          )),
+              children: [
+                TextSpan(
+                  text: _isLogin
+                      ? 'New teacher? '
+                      : 'Already have an account? ',
+                ),
+                TextSpan(
+                  text: _isLogin ? 'Sign up' : 'Login',
+                  style: TextStyle(
+                    decoration: TextDecoration.underline,
+                    decorationColor: kAccent,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -1217,8 +1382,10 @@ String teacherStatusOf(Map<String, dynamic> data) {
 // Random per-account salt, then repeated SHA-256 so that guessing is slower.
 String _newSalt() {
   final r = Random.secure();
-  return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0'))
-      .join();
+  return List.generate(
+    16,
+    (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }
 
 String _teacherPwHash(String id, String salt, String password) {
@@ -1231,17 +1398,20 @@ String _teacherPwHash(String id, String salt, String password) {
 
 // Replaces an old plain-text password field with a salted hash (best effort).
 Future<void> _upgradeTeacherPassword(
-    DocumentReference<Map<String, dynamic>> ref,
-    String id,
-    String password) async {
+  DocumentReference<Map<String, dynamic>> ref,
+  String id,
+  String password,
+) async {
   try {
     if (!await AppSession.ensureSignedIn()) return;
     final salt = _newSalt();
-    await ref.update({
-      'pw_salt': salt,
-      'pw_hash': _teacherPwHash(id, salt, password),
-      'password': FieldValue.delete(),
-    }).timeout(const Duration(seconds: 8));
+    await ref
+        .update({
+          'pw_salt': salt,
+          'pw_hash': _teacherPwHash(id, salt, password),
+          'password': FieldValue.delete(),
+        })
+        .timeout(const Duration(seconds: 8));
   } catch (e) {
     debugPrint('teacher password upgrade failed: $e');
   }
@@ -1253,10 +1423,16 @@ class TeacherRequestsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Only pending teachers are listened to (teacherStatusOf treats exactly the
+    // documents with status == 'pending' as pending), so far fewer reads.
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('teachers').snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('teachers')
+          .where('status', isEqualTo: 'pending')
+          .snapshots(),
       builder: (context, snap) {
-        final pending = snap.data?.docs
+        final pending =
+            snap.data?.docs
                 .where((d) => teacherStatusOf(d.data()) == 'pending')
                 .length ??
             0;
@@ -1279,26 +1455,37 @@ class TeacherRequestsScreen extends StatelessWidget {
 
   void _setStatus(BuildContext context, String id, String status) {
     // Not awaited: set() never completes offline. The list updates from the local cache.
-    unawaited(FirebaseFirestore.instance
-        .collection('teachers')
-        .doc(id)
-        .set({'status': status}, SetOptions(merge: true)).catchError((_) {
-      if (context.mounted) {
-        showSnack(context, 'Could not update the teacher.', color: kAbsent);
-      }
-    }));
+    unawaited(
+      FirebaseFirestore.instance
+          .collection('teachers')
+          .doc(id)
+          .set({'status': status}, SetOptions(merge: true))
+          .catchError((_) {
+            if (context.mounted) {
+              showSnack(
+                context,
+                'Could not update the teacher.',
+                color: kAbsent,
+              );
+            }
+          }),
+    );
   }
 
   // Denied tab only: removes the teacher account completely. The same username
   // can then sign up again (new request -> Pending -> Approve / Deny -> Delete).
   Future<void> _confirmDelete(
-      BuildContext context, String id, String name) async {
+    BuildContext context,
+    String id,
+    String name,
+  ) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete this teacher?'),
         content: Text(
-            "'$name' will be removed permanently. They can send a new request by signing up again."),
+          "'$name' will be removed permanently. They can send a new request by signing up again.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1306,7 +1493,7 @@ class TeacherRequestsScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: kAbsent)),
+            child: Text('Delete', style: TextStyle(color: kAbsent)),
           ),
         ],
       ),
@@ -1316,29 +1503,41 @@ class TeacherRequestsScreen extends StatelessWidget {
     // still exist), so no subject keeps showing the deleted teacher's name.
     await releaseAllClaimsOfTeacher(id);
     // Not awaited: delete() never completes offline. The list updates from the local cache.
-    unawaited(FirebaseFirestore.instance
-        .collection('teachers')
-        .doc(id)
-        .delete()
-        .catchError((_) {
-      if (context.mounted) {
-        showSnack(context, 'Could not delete the teacher.', color: kAbsent);
-      }
-    }));
+    unawaited(
+      FirebaseFirestore.instance
+          .collection('teachers')
+          .doc(id)
+          .delete()
+          .catchError((_) {
+            if (context.mounted) {
+              showSnack(
+                context,
+                'Could not delete the teacher.',
+                color: kAbsent,
+              );
+            }
+          }),
+    );
     unawaited(LocalDb.deleteTeacher(id));
     if (context.mounted) showSnack(context, 'Teacher deleted');
   }
 
-  Widget _list(BuildContext context,
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, String status) {
-    final items = docs.where((d) => teacherStatusOf(d.data()) == status).toList()
-      ..sort((a, b) => (a.data()['name'] ?? '')
-          .toString()
-          .toLowerCase()
-          .compareTo((b.data()['name'] ?? '').toString().toLowerCase()));
+  Widget _list(
+    BuildContext context,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    String status,
+  ) {
+    final items =
+        docs.where((d) => teacherStatusOf(d.data()) == status).toList()..sort(
+          (a, b) => (a.data()['name'] ?? '').toString().toLowerCase().compareTo(
+            (b.data()['name'] ?? '').toString().toLowerCase(),
+          ),
+        );
     if (items.isEmpty) {
       return EmptyState(
-          icon: Icons.person_off_outlined, text: 'No $status teachers.');
+        icon: Icons.person_off_outlined,
+        text: 'No $status teachers.',
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.all(12),
@@ -1357,12 +1556,18 @@ class TeacherRequestsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text('@$username',
-                        style: const TextStyle(color: kMuted, fontSize: 13)),
+                    Text(
+                      '@$username',
+                      style: TextStyle(color: kMuted, fontSize: 13),
+                    ),
                   ],
                 ),
               ),
@@ -1376,7 +1581,7 @@ class TeacherRequestsScreen extends StatelessWidget {
                 IconButton(
                   tooltip: 'Delete',
                   onPressed: () => _confirmDelete(context, d.id, name),
-                  icon: const Icon(Icons.delete_outline, color: kAbsent),
+                  icon: Icon(Icons.delete_outline, color: kAbsent),
                 ),
               if (status != 'approved')
                 ElevatedButton(
@@ -1410,8 +1615,9 @@ class TeacherRequestsScreen extends StatelessWidget {
           builder: (context, snap) {
             if (snap.hasError) {
               return const EmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  text: 'Could not load teachers.');
+                icon: Icons.cloud_off_outlined,
+                text: 'Could not load teachers.',
+              );
             }
             if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -1484,7 +1690,7 @@ final List<Map<String, String>> initialStudents = [
   {"roll": "49", "name": "Muhammad Farhan"},
   {"roll": "50", "name": "Hassan Yaqoob"},
   {"roll": "51", "name": "Hilal Khan"},
-  {"roll": "52", "name": "ABDULLAH"}
+  {"roll": "52", "name": "ABDULLAH"},
 ];
 
 final List<String> initialSubjects = [
@@ -1493,7 +1699,7 @@ final List<String> initialSubjects = [
   "DSA",
   "PAK STUDY",
   "INTRODUCTION TO MARKETING",
-  "CALCULUS"
+  "CALCULUS",
 ];
 
 // Departments are created with a name only (no username or password).
@@ -1504,3 +1710,36 @@ final List<String> fixedDepartments = [
   "Cyber Security",
   "A.I.",
 ];
+
+
+// The app logo (glass tile + cap) shown on the login screen. It uses the
+// transparent adaptive-icon foreground that is already listed in pubspec.yaml,
+// cropped to the tile so no extra asset is needed.
+class _SamLogo extends StatelessWidget {
+  final double size;
+  const _SamLogo({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    const tile = 0.41; // the tile fills about 41% of the 1024px image
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipRect(
+        child: OverflowBox(
+          maxWidth: size / tile,
+          maxHeight: size / tile,
+          child: Image.asset(
+            'assets/sam_icon_foreground.png',
+            width: size / tile,
+            height: size / tile,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (context, error, stack) =>
+                IconBadge(icon: Icons.school_rounded, size: size),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -465,7 +465,7 @@ class _StudentLoginScreenState extends State<StudentLoginScreen> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(_error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: kAbsent)),
+                style: TextStyle(color: kAbsent)),
           ),
         GradientButton(
           label: 'Login',
@@ -546,7 +546,7 @@ class _StudentQrScanScreenState extends State<StudentQrScanScreen> {
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 24,
             right: 24,
             bottom: 48,
@@ -574,8 +574,33 @@ class _SubjAtt {
   final int total;
   final List<StatEntry> entries;
   final bool failed;
+  final int totalFinal; // number of Final sessions inside total
   const _SubjAtt(this.name, this.present, this.absent, this.total, this.entries,
-      {this.failed = false});
+      {this.failed = false, this.totalFinal = 0});
+
+  // Numbers for one phase: 0 = All, 1 = Mid, 2 = Final.
+  _SubjAtt view(int phase) {
+    if (phase == 0 || failed) {
+      // In the All view, tag Final sessions so they are easy to tell apart.
+      return _SubjAtt(
+          name,
+          present,
+          absent,
+          total,
+          [
+            for (final x in entries)
+              x.isFinal ? StatEntry('${x.label} · Final', x.present, true) : x
+          ],
+          failed: failed,
+          totalFinal: totalFinal);
+    }
+    final wantFinal = phase == 2;
+    final list = entries.where((x) => x.isFinal == wantFinal).toList();
+    final p = list.where((x) => x.present).length;
+    final t = wantFinal ? totalFinal : total - totalFinal;
+    return _SubjAtt(name, p, list.length - p, t < 0 ? 0 : t, list,
+        totalFinal: totalFinal);
+  }
 }
 
 class StudentHomeScreen extends StatefulWidget {
@@ -591,6 +616,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   String _name = '';
   List<_SubjAtt> _subs = [];
   int _filter = 0; // 0 all, 1 on track, 2 needs attention
+  int _phase = 0; // 0 All, 1 Mid, 2 Final
 
   Map<String, String> get _me => AppSession.student;
   SemRef get _sem =>
@@ -601,6 +627,37 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     super.initState();
     _name = _me['name'] ?? '';
     _load();
+    // Live admin switch: hide / show attendance at once.
+    _permSub = permissionsRef().snapshots().listen((s) {
+      final v = studentsSeeFrom(s.data());
+      if (v != _visible && mounted) {
+        setState(() => _visible = v);
+        if (v) {
+          setState(() => _loading = true);
+          _load(force: true);
+        } else {
+          _clearCache();
+        }
+      }
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _permSub?.cancel();
+    super.dispose();
+  }
+
+  bool _visible = true;
+  StreamSubscription? _permSub;
+
+  Future<void> _clearCache() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove(_cacheKey);
+    } catch (e) {
+      debugPrint('clear cache: $e');
+    }
   }
 
   String _label(DateRecord r) =>
@@ -615,13 +672,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         final st = r.status[roll];
         if (st == 'P') {
           p++;
-          entries.add(StatEntry(_label(r), true));
+          entries.add(StatEntry(_label(r), true, r.isFinal));
         } else if (st == 'A') {
           a++;
-          entries.add(StatEntry(_label(r), false));
+          entries.add(StatEntry(_label(r), false, r.isFinal));
         }
       }
-      return _SubjAtt(name, p, a, recs.length, entries.reversed.toList());
+      return _SubjAtt(name, p, a, recs.length, entries.reversed.toList(),
+          totalFinal: recs.where((r) => r.isFinal).length);
     } catch (_) {
       return _SubjAtt(name, 0, 0, 0, const [], failed: true);
     }
@@ -694,11 +752,15 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   // ---- 6 hour phone cache of the finished result (pull-to-refresh bypasses it) ----
   static const int _kCacheMinutes = 360;
   String get _cacheKey =>
-      'att_cache|${_me['u']}|${_me['dept']}|${_me['section']}|${_me['semester']}|${_me['roll']}';
+      'att_cache2|${_me['u']}|${_me['dept']}|${_me['section']}|${_me['semester']}|${_me['roll']}';
 
   List<StatEntry> _entriesFrom(List raw) => [
         for (final x in raw)
-          if (x is String && x.length > 2) StatEntry(x.substring(2), x[0] == 'P')
+          if (x is String && x.length > 2)
+            if (x.endsWith('|F'))
+              StatEntry(x.substring(2, x.length - 2), x[0] == 'P', true)
+            else
+              StatEntry(x.substring(2), x[0] == 'P')
       ];
 
   Future<bool> _loadFromCache() async {
@@ -717,7 +779,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             e['p'] as int,
             e['a'] as int,
             e['t'] as int,
-            _entriesFrom(e['e'] as List)));
+            _entriesFrom(e['e'] as List),
+            totalFinal: (e['tf'] as int?) ?? 0));
       }
       _subs = list;
       final nm = (m['name'] ?? '').toString();
@@ -744,9 +807,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   'p': e.present,
                   'a': e.absent,
                   't': e.total,
+                  'tf': e.totalFinal,
                   'e': [
                     for (final x in e.entries)
-                      '${x.present ? 'P' : 'A'}|${x.label}'
+                      '${x.present ? 'P' : 'A'}|${x.label}${x.isFinal ? '|F' : ''}'
                   ],
                 }
             ],
@@ -760,7 +824,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     int i(Object? v) => v is num ? v.toInt() : 0;
     final raw = s['e'] is List ? List.from(s['e'] as List) : <dynamic>[];
     return _SubjAtt(name, i(s['p']), i(s['a']), i(s['t']),
-        _entriesFrom(raw).reversed.toList());
+        _entriesFrom(raw).reversed.toList(),
+        totalFinal: i(s['tf']));
   }
 
   Future<void> _load({bool force = false}) async {
@@ -857,7 +922,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
         decoration: BoxDecoration(
           gradient: sel ? kBlueGrad : null,
-          color: sel ? null : const Color(0x14FFFFFF),
+          color: sel ? null : kSubtleCard,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: sel ? Colors.transparent : kGlassBorder),
         ),
@@ -866,24 +931,65 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           children: [
             Text(label,
                 style: TextStyle(
-                    color: Colors.white,
+                    color: sel ? Colors.white : kText,
                     fontSize: 12.5,
                     fontWeight: sel ? FontWeight.w800 : FontWeight.w600)),
             const SizedBox(width: 7),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.25),
+                color: sel
+                    ? Colors.black.withValues(alpha: 0.22)
+                    : kAccent2.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text('$count',
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: sel ? Colors.white : kText,
                       fontSize: 11,
                       fontWeight: FontWeight.w800)),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // All / Mid / Final selector.
+  Widget _phaseBar() {
+    const labels = ['All', 'Mid', 'Final'];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < 3; i++)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _phase = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: _phase == i ? kBlueGrad : null,
+                    color: _phase == i ? null : kSubtleCard,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color:
+                            _phase == i ? Colors.transparent : kGlassBorder),
+                  ),
+                  child: Text(labels[i],
+                      style: TextStyle(
+                          color: _phase == i ? Colors.white : kText,
+                          fontSize: 13,
+                          fontWeight: _phase == i
+                              ? FontWeight.w800
+                              : FontWeight.w600)),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -896,7 +1002,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           border: Border.all(color: kAccent.withValues(alpha: 0.4)),
         ),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: kLabelBlue, fontSize: 11, fontWeight: FontWeight.w600)),
       );
 
@@ -910,12 +1016,15 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       margin: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0x2E8B7CF6), Color(0x1A14B8E6)],
+          colors: [
+            kViolet.withValues(alpha: 0.26),
+            kAccent.withValues(alpha: 0.14),
+          ],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(kCardRadius + 2),
         border: Border.all(color: kGlassBorder),
       ),
       child: Row(
@@ -926,11 +1035,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [kViolet, kAccent2]),
-              border: Border.all(color: Colors.white24, width: 1.5),
+              border: Border.all(color: kFillHi, width: 1.5),
             ),
             child: Text(initials,
                 style: const TextStyle(
@@ -943,7 +1052,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('STUDENT ATTENDANCE',
+                Text('STUDENT ATTENDANCE',
                     style: TextStyle(
                         color: kMuted,
                         fontSize: 10,
@@ -979,7 +1088,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                      color: kAccent2.withValues(alpha: 0.35), blurRadius: 8),
+                      color: kAccent2.withValues(alpha: 0.20), blurRadius: 6),
                 ],
               ),
               child: const Icon(Icons.logout_rounded,
@@ -994,19 +1103,41 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final sem = _sem;
-    final totalP = _subs.fold<int>(0, (a, e) => a + e.present);
-    final totalA = _subs.fold<int>(0, (a, e) => a + e.absent);
-    final totalAll = _subs.fold<int>(0, (a, e) => a + e.total);
-    final onTrack = _subs.where(_isGood).length;
-    final needs = _subs.where((e) => e.total > 0 && !_isGood(e)).length;
-    final shown = _subs.where((e) {
+    // All numbers below follow the selected phase (All / Mid / Final).
+    final subs = [for (final e in _subs) e.view(_phase)];
+    final totalP = subs.fold<int>(0, (a, e) => a + e.present);
+    final totalA = subs.fold<int>(0, (a, e) => a + e.absent);
+    final totalAll = subs.fold<int>(0, (a, e) => a + e.total);
+    final onTrack = subs.where(_isGood).length;
+    final needs = subs.where((e) => e.total > 0 && !_isGood(e)).length;
+    final shown = subs.where((e) {
       if (_filter == 1) return _isGood(e);
       if (_filter == 2) return e.total > 0 && !_isGood(e);
       return true;
     }).toList();
 
     Widget body;
-    if (_loading) {
+    if (!_visible) {
+      body = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(0),
+        children: [
+          _header(sem),
+          const SizedBox(height: 60),
+          Icon(Icons.visibility_off_outlined,
+              color: kMuted, size: 56),
+          const SizedBox(height: 14),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              'Attendance is not available right now.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: kMuted, fontSize: 15),
+            ),
+          ),
+        ],
+      );
+    } else if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
       body = ListView(
@@ -1016,7 +1147,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const SizedBox(height: 40),
           Text(_error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kAbsent, fontSize: 15)),
+              style: TextStyle(color: kAbsent, fontSize: 15)),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
@@ -1034,16 +1165,17 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         onRefresh: () => _load(force: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(top: 0, bottom: 24),
+          padding: const EdgeInsets.only(top: 0, bottom: 72),
           children: [
             _header(sem),
             _OverallHero(present: totalP, absent: totalA, total: totalAll),
+            _phaseBar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('SUBJECTS',
+                  Text('SUBJECTS',
                       style: TextStyle(
                           color: kLabelBlue,
                           fontSize: 12,
@@ -1053,11 +1185,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                          width: 2, height: 10, color: Colors.white54),
+                          width: 2, height: 10, color: kTextDim),
                       const SizedBox(width: 5),
                       Text('${_kNeed.toStringAsFixed(0)}% required',
                           style:
-                              const TextStyle(color: kMuted, fontSize: 11)),
+                              TextStyle(color: kMuted, fontSize: 11)),
                     ],
                   ),
                 ],
@@ -1069,7 +1201,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _filterChip(0, 'All', _subs.length),
+                  _filterChip(0, 'All', subs.length),
                   _filterChip(1, 'On track', onTrack),
                   _filterChip(2, 'Needs attention', needs),
                 ],
@@ -1080,9 +1212,13 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                    _subs.isEmpty ? 'No subjects yet.' : 'Nothing here.',
+                    _subs.isEmpty
+                        ? 'No subjects yet.'
+                        : (subs.every((e) => e.total == 0)
+                            ? 'No ${_phase == 2 ? 'Final' : 'Mid'} attendance yet.'
+                            : 'Nothing here.'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: kMuted)),
+                    style: TextStyle(color: kMuted)),
               ),
             for (var i = 0; i < shown.length; i++)
               _AttCard(
@@ -1101,7 +1237,19 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     }
 
     return Scaffold(
-      body: SafeArea(child: body),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(child: body),
+            // Fixed on the screen: does not move when the list scrolls.
+            const Positioned(
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(child: _SignatureBadge()),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1134,17 +1282,18 @@ IconData _subjectIcon(String name) {
 }
 
 // Accent colors for subject cards (all from the app palette).
-const List<Color> _kSubjectColors = [
+List<Color> get _kSubjectColors => [
   kAccent,
   kViolet,
+  kMint,
   kLabelBlue,
-  Color(0xFF5B8CFF),
 ];
 
 class _RingPainter extends CustomPainter {
   final double progress; // 0..1
   final bool good;
-  const _RingPainter(this.progress, this.good);
+  final String palette = ThemeController.current.value;
+  _RingPainter(this.progress, this.good);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1155,19 +1304,19 @@ class _RingPainter extends CustomPainter {
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = const Color(0x1FFFFFFF);
+      ..color = kFillMid;
     canvas.drawCircle(c, r, track);
     if (progress > 0) {
       final colors = good
-          ? const [kViolet, kAccent2, kAccent]
-          : const [kAbsent2, kAbsent, kAbsent2];
+          ? [kViolet, kAccent2, kAccent]
+          : [kAbsent2, kAbsent, kAbsent2];
       final sweep = progress.clamp(0.0, 1.0).toDouble();
       final glow = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke + 2
         ..strokeCap = StrokeCap.round
-        ..color = (good ? kAccent : kAbsent).withValues(alpha: 0.22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+        ..color = (good ? kAccent : kAbsent).withValues(alpha: 0.12)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
       canvas.drawArc(rect, -_kPi / 2, 2 * _kPi * sweep, false, glow);
       final arc = Paint()
         ..style = PaintingStyle.stroke
@@ -1187,14 +1336,14 @@ class _RingPainter extends CustomPainter {
         p1,
         p2,
         Paint()
-          ..color = Colors.white
+          ..color = kText
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round);
   }
 
   @override
   bool shouldRepaint(_RingPainter o) =>
-      o.progress != progress || o.good != good;
+      o.progress != progress || o.good != good || o.palette != palette;
 }
 
 // Big "Overall" card: animated ring, three stats and a status banner.
@@ -1225,7 +1374,7 @@ class _OverallHero extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(label,
-                style: const TextStyle(color: kLabelBlue, fontSize: 12.5)),
+                style: TextStyle(color: kLabelBlue, fontSize: 12.5)),
           ),
           Text('$value',
               style: TextStyle(
@@ -1266,12 +1415,11 @@ class _OverallHero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            const Color(0x268B7CF6),
-            tone.withValues(alpha: 0.10),
-          ],
+          colors: good
+              ? [kSubtleCard, kSubtleCard]
+              : [kAbsent.withValues(alpha: 0.16), kAbsent2.withValues(alpha: 0.06)],
         ),
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(kCardRadius + 2),
         border: Border.all(
             color: good ? kGlassBorder : kAbsent.withValues(alpha: 0.5)),
       ),
@@ -1293,11 +1441,11 @@ class _OverallHero extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text('${v.toStringAsFixed(v >= 99.95 ? 0 : 1)}%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 24,
                                   fontWeight: FontWeight.w900,
                                   shadows: kGlowText)),
-                          const Text('Overall',
+                          Text('Overall',
                               style: TextStyle(color: kMuted, fontSize: 11.5)),
                         ],
                       ),
@@ -1343,13 +1491,13 @@ class _OverallHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(msg,
-                          style: const TextStyle(
-                              color: Colors.white,
+                          style: TextStyle(
+                              color: kText,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800)),
                       if (sub.isNotEmpty)
                         Text(sub,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: kLabelBlue, fontSize: 11)),
                     ],
                   ),
@@ -1416,7 +1564,7 @@ class _AttCardState extends State<_AttCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
-                  style: const TextStyle(color: kMuted, fontSize: 10.5)),
+                  style: TextStyle(color: kMuted, fontSize: 10.5)),
               Text('$v',
                   style: TextStyle(
                       color: c, fontSize: 20, fontWeight: FontWeight.w800)),
@@ -1442,19 +1590,19 @@ class _AttCardState extends State<_AttCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(height: 1, color: Colors.white12),
+          Container(height: 1, color: kFillMid),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('CLASS BREAKDOWN',
+              Text('CLASS BREAKDOWN',
                   style: TextStyle(
                       color: kMuted,
                       fontSize: 10.5,
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.w700)),
               Text('${w.present} / ${w.total}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: kLabelBlue,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700)),
@@ -1470,7 +1618,7 @@ class _AttCardState extends State<_AttCard> {
                   width: 11,
                   height: 11,
                   decoration: BoxDecoration(
-                    color: p ? accent : const Color(0x26FFFFFF),
+                    color: p ? accent : kFillMid,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -1487,18 +1635,18 @@ class _AttCardState extends State<_AttCard> {
           const SizedBox(height: 10),
           Text.rich(
             TextSpan(
-              style: const TextStyle(color: kMuted, fontSize: 12),
+              style: TextStyle(color: kMuted, fontSize: 12),
               children: [
                 const TextSpan(text: 'To stay at 75% you need at least '),
                 TextSpan(
                     text: '$need',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        color: kText, fontWeight: FontWeight.w800)),
                 const TextSpan(text: ' of '),
                 TextSpan(
                     text: '${w.total}',
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        color: kText, fontWeight: FontWeight.w800)),
                 const TextSpan(text: ' classes attended.'),
               ],
             ),
@@ -1552,10 +1700,10 @@ class _AttCardState extends State<_AttCard> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: good
-              ? const [Color(0x1FFFFFFF), Color(0x0DFFFFFF)]
+              ? [kSubtleCard, kSubtleCard]
               : [kAbsent.withValues(alpha: 0.16), kAbsent2.withValues(alpha: 0.06)],
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(kCardRadius),
         border: Border.all(
             color: good ? kGlassBorder : kAbsent.withValues(alpha: 0.45)),
       ),
@@ -1650,7 +1798,7 @@ class _AttCardState extends State<_AttCard> {
                                   LinearProgressIndicator(
                                 value: v,
                                 minHeight: 7,
-                                backgroundColor: const Color(0x26FFFFFF),
+                                backgroundColor: kFillMid,
                                 color: accent,
                               ),
                             ),
@@ -1658,7 +1806,7 @@ class _AttCardState extends State<_AttCard> {
                           Positioned(
                             left: tickX - 1,
                             child: Container(
-                                width: 2, height: 10, color: Colors.white70),
+                                width: 2, height: 10, color: kTextDim),
                           ),
                         ],
                       ),
@@ -1691,7 +1839,7 @@ class _AttCardState extends State<_AttCard> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text('${w.absent} absent',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: kAbsent,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700)),
@@ -1702,7 +1850,7 @@ class _AttCardState extends State<_AttCard> {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: const Color(0x14FFFFFF),
+                            color: kFillLo,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: kGlassBorder),
                           ),
@@ -1722,6 +1870,71 @@ class _AttCardState extends State<_AttCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Small shining signature pinned on the student screen. It never blocks
+// touches (IgnorePointer where it is placed) and glows softly.
+class _SignatureBadge extends StatefulWidget {
+  const _SignatureBadge();
+
+  @override
+  State<_SignatureBadge> createState() => _SignatureBadgeState();
+}
+
+class _SignatureBadgeState extends State<_SignatureBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const name = Text(
+      'Hasnain',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.6,
+      ),
+    );
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        child: name,
+        builder: (context, child) {
+          final t = _c.value;
+          // Soft breathing glow: 0..1..0
+          final pulse = 0.5 - 0.5 * cos(2 * _kPi * t);
+          return Container(
+            margin: const EdgeInsets.only(right: 12, bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [kAccent, kAccent2]),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.22 + 0.12 * pulse),
+                  width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: kAccent.withValues(alpha: 0.18 + 0.14 * pulse),
+                  blurRadius: 6 + 5 * pulse,
+                ),
+              ],
+            ),
+            child: child,
+          );
+        },
       ),
     );
   }

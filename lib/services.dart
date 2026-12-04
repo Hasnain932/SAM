@@ -115,6 +115,11 @@ const List<String> kDetailedPerms = [
   kPermEdit,
 ];
 
+// Admin switch: ON (or missing) = students can see their attendance,
+// OFF = students see nothing about attendance.
+const String kPermStudentsSee = 'students_see_attendance';
+bool studentsSeeFrom(Map<String, dynamic>? d) => d?[kPermStudentsSee] != false;
+
 class TeacherPerms {
   final bool master;
   final bool anytime;
@@ -597,6 +602,11 @@ Future<({int copied, int logins})> copyStudentsToSemester(
 // to the SQLite copy when nothing is cached.
 Future<List<Map<String, String>>> loadSemesterStudents(SemRef sem) async {
   final res = await _safeQuery(sem.students);
+  // A fresh answer from the server is copied into SQLite too (no extra read), so
+  // students added or changed on another device show up in the offline copy now.
+  if (!res.fromCache) {
+    unawaited(LocalDb.mirrorSemesterStudents(sem, res.docs));
+  }
   final m = <String, String>{};
   final f = <String, String>{};
   for (final d in res.docs) {
@@ -616,6 +626,9 @@ Future<List<Map<String, String>>> loadSemesterStudents(SemRef sem) async {
 Future<Map<String, Map<String, String>>> loadOverrides(
     SemRef sem, String subject) async {
   final res = await _safeQuery(sem.overrides(subject));
+  if (!res.fromCache) {
+    unawaited(LocalDb.mirrorSubjectOverrides(sem, subject, res.docs));
+  }
   final out = <String, Map<String, String>>{};
   for (final d in res.docs) {
     final data = d.data();
@@ -809,13 +822,20 @@ Map<String, dynamic> _summaryOf(List<DateRecord> recs, String roll) {
     final st = r.status[roll];
     if (st == 'P') {
       p++;
-      e.add('P|${attLabel(r)}');
+      e.add('P|${attLabel(r)}${r.isFinal ? '|F' : ''}');
     } else if (st == 'A') {
       a++;
-      e.add('A|${attLabel(r)}');
+      e.add('A|${attLabel(r)}${r.isFinal ? '|F' : ''}');
     }
   }
-  return {'p': p, 'a': a, 't': recs.length, 'e': e};
+  // 'tf' = number of Final sessions (Mid sessions = t - tf).
+  return {
+    'p': p,
+    'a': a,
+    't': recs.length,
+    'tf': recs.where((r) => r.isFinal).length,
+    'e': e
+  };
 }
 
 // Counts failures during a summary rebuild, so the button can show an error.
@@ -1102,7 +1122,7 @@ Future<void> unclaimSubject(
             child: const Text('Cancel')),
         TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Leave',
+            child: Text('Leave',
                 style: TextStyle(color: kAbsent))),
       ],
     ),
@@ -1300,7 +1320,7 @@ Future<bool> showRenameDialog(
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(note,
-                    style: const TextStyle(color: kMuted, fontSize: 12.5)),
+                    style: TextStyle(color: kMuted, fontSize: 12.5)),
               ),
             TextField(
               controller: controller,
@@ -1614,18 +1634,44 @@ Future<void> deleteDepartmentEverywhere(String deptId) async {
 // cache. Departments, subjects and students stay. Needs internet (throws otherwise).
 Future<void> deleteAllAttendanceEverywhere() async {
   final fs = FirebaseFirestore.instance;
-  final snap =
-      await fs.collectionGroup('dates').get().timeout(const Duration(seconds: 30));
-  if (snap.metadata.isFromCache) {
-    throw Exception('Server not reachable');
-  }
-  final docs = snap.docs;
-  for (int i = 0; i < docs.length; i += 400) {
-    final batch = fs.batch();
-    for (final d in docs.skip(i).take(400)) {
-      batch.delete(d.reference);
+  // Deleted in pages of 400, so a big database never has to fit in memory or in
+  // one 30-second request. Deleted documents drop out of the next page by themselves.
+  var paged = true;
+  try {
+    while (true) {
+      final snap = await fs
+          .collectionGroup('dates')
+          .orderBy(FieldPath.documentId)
+          .limit(400)
+          .get()
+          .timeout(const Duration(seconds: 30));
+      if (snap.metadata.isFromCache) throw Exception('Server not reachable');
+      if (snap.docs.isEmpty) break;
+      final batch = fs.batch();
+      for (final d in snap.docs) {
+        batch.delete(d.reference);
+      }
+      await batch.commit().timeout(const Duration(seconds: 30));
+      if (snap.docs.length < 400) break;
     }
-    await batch.commit().timeout(const Duration(seconds: 30));
+  } catch (e) {
+    if (e.toString().contains('Server not reachable')) rethrow;
+    paged = false; // paging refused by the server: use the old one-go way below
+  }
+  if (!paged) {
+    final snap = await fs
+        .collectionGroup('dates')
+        .get()
+        .timeout(const Duration(seconds: 30));
+    if (snap.metadata.isFromCache) throw Exception('Server not reachable');
+    final docs = snap.docs;
+    for (int i = 0; i < docs.length; i += 400) {
+      final batch = fs.batch();
+      for (final d in docs.skip(i).take(400)) {
+        batch.delete(d.reference);
+      }
+      await batch.commit().timeout(const Duration(seconds: 30));
+    }
   }
   // Summaries go too: a new semester starts clean. If this fails, press Delete
   // again: it is safe.

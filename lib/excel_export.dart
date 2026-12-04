@@ -186,7 +186,7 @@ class _XlsxBuilder {
             '<fill><patternFill patternType="solid"><fgColor rgb="$bg"/>'
             '<bgColor indexed="64"/></patternFill></fill>');
     final bStyle = border ? (thick ? 'medium' : 'thin') : null;
-    final bColor = thick ? 'FF1F3864' : 'FFB4C0D8';
+    final bColor = thick ? 'FF1F4CAA' : 'FFB4C0D8';
     final borderId = _idx(
         _borders,
         '<border>${_side('left', bStyle, bColor)}${_side('right', bStyle, bColor)}'
@@ -471,7 +471,7 @@ Future<ExportOptions?> askExportOptions(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Include',
+                Text('Include',
                     style: TextStyle(color: kMuted, fontSize: 12.5)),
                 choice('Class + Lab Class (combined)', n(inPhase.length),
                     scope == 'all', () => setS(() => scope = 'all')),
@@ -480,7 +480,7 @@ Future<ExportOptions?> askExportOptions(
                 choice('Lab Class only', n(labCount), scope == kTypeLab,
                     labCount == 0 ? null : () => setS(() => scope = kTypeLab)),
                 const Divider(),
-                const Text('Exam phase',
+                Text('Exam phase',
                     style: TextStyle(color: kMuted, fontSize: 12.5)),
                 choice('Overall (Mid + Final)', n(recs.length), phase == 'all',
                     () => setS(() => phase = 'all')),
@@ -491,7 +491,7 @@ Future<ExportOptions?> askExportOptions(
                         ? null
                         : () => setS(() => phase = kPhaseFinal)),
                 const Divider(),
-                const Text('Format',
+                Text('Format',
                     style: TextStyle(color: kMuted, fontSize: 12.5)),
                 choice('P / A   (Present / Absent)', '', letters,
                     () => setS(() => letters = true)),
@@ -551,8 +551,8 @@ List<int>? buildAttendanceExcelBytes({
   final x = _XlsxBuilder();
 
   // ---- Colour theme (Navy Gold) ----
-  const navy = 'FF1F3864';
-  const head = 'FF2F4F8F';
+  const navy = 'FF1F4CAA';
+  const head = 'FF3566BF';
   const gold = 'FFC9A227';
   const bandA = 'FFFFFFFF';
   const bandB = 'FFF3F6FB';
@@ -635,9 +635,11 @@ List<int>? buildAttendanceExcelBytes({
   final int firstStudentRow = 7 + top;
 
   // ---- Title banner + info grid (merged cells) ----
-  // Width of the banner / grid: the table width (at least 11 columns so the
-  // info grid always has room for its labels and values).
-  final int wb = lastCol + 1 < 11 ? 11 : lastCol + 1;
+  // FIXED header size: the banner and the info grid always cover exactly
+  // kHeaderCols columns (A..K), however many sessions / rows the sheet has.
+  // They no longer stretch with the table, so the layout stays static.
+  const int kHeaderCols = 11;
+  const int wb = kHeaderCols;
   final int rest = wb - 5; // columns left for the two value cells
   final int v1End = 1 + (rest + 1) ~/ 2; // value 1 = C .. v1End
   final int l2Start = v1End + 1; // label 2 = 3 columns
@@ -826,7 +828,10 @@ List<int>? buildAttendanceExcelBytes({
   }
 
   // ---- Column widths ----
-  for (int c = 0; c < wb; c++) {
+  // Header columns and every table column get an explicit width (the table
+  // can now be wider than the fixed header).
+  final int widthCols = lastCol + 1 > wb ? lastCol + 1 : wb;
+  for (int c = 0; c < widthCols; c++) {
     x.colWidths[c] = widthOf(c);
   }
   x.colWidths[totalClassesCol] = 12;

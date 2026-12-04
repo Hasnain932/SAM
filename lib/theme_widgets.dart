@@ -1,63 +1,85 @@
 part of 'main.dart';
 
-// Theme: deep navy gradient, glass cards, blue glow buttons.
+// Theme: colours come from the active palette (see app_theme.dart).
+// Navy = original look, Ice = Ice Glass Blue (light), Dark = neutral dark.
 // Blue = present / selected, red = absent.
-const Color kBgTop = Color(0xFF1B1166);
-const Color kBgMid = Color(0xFF0B1240);
-const Color kBgBottom = Color(0xFF08203A);
-const Color kBg = kBgMid;
-const Color kSurface = Color(0xFF111A4A); // solid navy: dialogs, menus
-const Color kSurfaceHi = Color(0xFF1A2560);
-const Color kGlass = Color(0x1AFFFFFF); // glass card fill (10% white)
-const Color kGlassBorder = Color(0x803B6BF0); // glass card border (soft blue)
-const Color kAccentLine = Color(0xFF3B6BF0); // outline of unselected chips
-const Color kOutline = Color(0x33FFFFFF);
-const Color kAccent = Color(0xFF14B8E6); // cyan blue: icons, highlights
+Color get kBgTop => _pal.bgTop;
+Color get kBgMid => _pal.bgMid;
+Color get kBgBottom => _pal.bgBottom;
+Color get kBg => _pal.bgMid;
+Color get kSurface => _pal.surface; // solid: dialogs, menus
+Color get kSurfaceHi => _pal.surfaceHi;
+Color get kGlass => _pal.glass; // glass card fill
+Color get kGlassBorder => _pal.glassBorder; // glass card border
+Color get kAccentLine => _pal.accentLine; // outline of unselected chips
+Color get kOutline => _pal.outline;
+Color get kAccent => _pal.accent; // icons, highlights
 const Color kOnAccent = Colors.white; // text on blue buttons
-const Color kButton = Color(0xFF2563EB); // primary pill buttons
-const Color kPresent = Color(0xFF14B8E6);
-const Color kAccent2 = Color(0xFF2563EB); // royal blue
-const Color kViolet = Color(0xFF8B7CF6);
-const Color kAbsent = Color(0xFFFF8FA0);
-const Color kMuted = Color(0xFFC3D1E7);
-const Color kAbsent2 = Color(0xFFE5365F);
-const Color kLabelBlue = Color(0xFF8FD8FF); // light blue for labels
-// Soft, light glow (was strong: alpha AA, blur 10). Used on titles and labels.
-const List<Shadow> kGlowText = [Shadow(color: Color(0x4014B8E6), blurRadius: 5)];
+Color get kButton => _pal.button; // primary pill buttons
+Color get kPresent => _pal.present;
+Color get kAccent2 => _pal.accent2;
+Color get kViolet => _pal.violet;
+Color get kAbsent => _pal.absent;
+Color get kMuted => _pal.muted;
+Color get kMint => _pal.mint; // success / taken (the mint tassel of the icon)
+Color get kAmber => _pal.amber; // pending / warning
+const double kCardRadius = 22; // one corner radius for every card
+Color get kAbsent2 => _pal.absent2;
+Color get kLabelBlue => _pal.labelBlue; // labels
+// Text and fills that must flip between dark and light themes.
+Color get kText => _pal.text;
+Color get kTextDim => _pal.textDim;
+Color get kHint => _pal.hint;
+Color get kNameText => _pal.nameText;
+Color get kFillLo => _pal.fillLo;
+Color get kFillMid => _pal.fillMid;
+Color get kFillHi => _pal.fillHi;
+Color get kSubtleCard => _pal.subtleCard;
+Color get kPanelField => _pal.panelField;
+Color get kTrack => _pal.track;
+Color get kFieldFill => _pal.fieldFill;
+// Soft glow on titles and labels (none on the light / dark themes).
+List<Shadow> get kGlowText => [Shadow(color: _pal.glow, blurRadius: 5)];
 // Names of departments, sections, semesters and subjects: same soft glow.
-const TextStyle kNameStyle = TextStyle(
+TextStyle get kNameStyle => TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w700,
-    color: Color(0xFFEAF6FF),
+    color: _pal.nameText,
     shadows: kGlowText);
-const TextStyle kLabelStyle = TextStyle(
-    color: kLabelBlue, fontSize: 13, fontWeight: FontWeight.w600, shadows: kGlowText);
-const LinearGradient kBlueGrad = LinearGradient(colors: [kAccent, kAccent2]);
+TextStyle get kLabelStyle => TextStyle(
+    color: _pal.labelBlue,
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    shadows: kGlowText);
+LinearGradient get kBlueGrad => LinearGradient(colors: [kAccent, kAccent2]);
 // Diagonal gradient used on icon tiles (same as the department building boxes).
-const LinearGradient kTileGrad = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [kAccent, kAccent2],
-);
-const LinearGradient kTileRedGrad = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFFFF7A93), kAbsent2],
-);
-const LinearGradient kRedGrad =
-    LinearGradient(colors: [Color(0xFFFF7A93), kAbsent2]);
-// Card fill: soft blue gradient (same family as the P button).
-const LinearGradient kCardGrad = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF1F3C9E), Color(0xFF0C5F95)],
-);
+LinearGradient get kTileGrad => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [kAccent, kAccent2],
+    );
+LinearGradient get kTileRedGrad => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [const Color(0xFFFF7A93), kAbsent2],
+    );
+LinearGradient get kRedGrad =>
+    LinearGradient(colors: [const Color(0xFFFF7A93), kAbsent2]);
+// Card fill: soft gradient (same family as the P button).
+LinearGradient get kCardGrad => LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        _pal.cardA,
+        _pal.cardB,
+      ],
+    );
 
-const LinearGradient kAuroraGradient = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [kBgTop, kBgMid, kBgBottom],
-);
+LinearGradient get kAuroraGradient => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [kBgTop, kBgMid, kBgBottom],
+    );
 
 // Paints the aurora gradient behind a page.
 class AuroraBackground extends StatelessWidget {
@@ -67,8 +89,45 @@ class AuroraBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: kAuroraGradient),
-      child: child,
+      decoration: BoxDecoration(gradient: kAuroraGradient),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.9, -0.85),
+                    radius: 0.95,
+                    colors: [
+                      kAccent.withValues(alpha: 0.14),
+                      kAccent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.95, 0.9),
+                    radius: 1.0,
+                    colors: [
+                      kAccent2.withValues(alpha: 0.09),
+                      kAccent2.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
     );
   }
 }
@@ -197,7 +256,7 @@ class AppCard extends StatefulWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(14),
     this.margin = const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-    this.radius = 20,
+    this.radius = kCardRadius,
     this.blur = 0,
     this.float = false,
     this.borderColor,
@@ -209,6 +268,7 @@ class AppCard extends StatefulWidget {
 }
 
 class _AppCardState extends State<AppCard> {
+  bool _down = false; // finger on the card: it shrinks a little
   static int _count = 0;
   late final double _phase = ((_count++) * 0.17) % 1.0; // wave pattern
 
@@ -216,12 +276,20 @@ class _AppCardState extends State<AppCard> {
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(widget.radius);
     final card = Material(
-      color: widget.subtle ? const Color(0xFF16215F) : kGlass,
+      color: widget.subtle ? kSubtleCard : kGlass,
       child: InkWell(
         onTap: widget.onTap,
         child: Ink(
           decoration: BoxDecoration(
             borderRadius: r,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                kAccent.withValues(alpha: 0.07),
+                kAccent2.withValues(alpha: 0.0),
+              ],
+            ),
             border: Border.all(color: widget.borderColor ?? kGlassBorder),
           ),
           padding: widget.padding,
@@ -229,9 +297,29 @@ class _AppCardState extends State<AppCard> {
         ),
       ),
     );
+    final pressable = widget.onTap != null;
     final body = Padding(
       padding: widget.margin,
-      child: ClipRRect(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: r,
+          boxShadow: [
+            BoxShadow(
+              color: kAccent2.withValues(alpha: 0.10),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Listener(
+        onPointerDown: pressable ? (_) => setState(() => _down = true) : null,
+        onPointerUp: pressable ? (_) => setState(() => _down = false) : null,
+        onPointerCancel: pressable ? (_) => setState(() => _down = false) : null,
+        child: AnimatedScale(
+          scale: _down ? 0.975 : 1,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          child: ClipRRect(
         borderRadius: r,
         // Blur only when a card asks for it explicitly: a BackdropFilter per card
         // makes long lists slow on phones and is barely visible on this background.
@@ -241,6 +329,9 @@ class _AppCardState extends State<AppCard> {
                 filter: ImageFilter.blur(sigmaX: widget.blur, sigmaY: widget.blur),
                 child: card,
               ),
+          ),
+        ),
+        ),
       ),
     );
     if (!widget.float || MediaQuery.of(context).disableAnimations) return body;
@@ -262,7 +353,7 @@ class GradPill extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
-  final LinearGradient gradient;
+  final LinearGradient? gradient;
   final bool filled;
   final bool enabled;
   final bool expand;
@@ -274,7 +365,7 @@ class GradPill extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.icon,
-    this.gradient = kBlueGrad,
+    this.gradient,
     this.filled = true,
     this.enabled = true,
     this.expand = false,
@@ -285,6 +376,7 @@ class GradPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gradient = this.gradient ?? kBlueGrad;
     final red = gradient == kRedGrad;
     final fg = filled ? Colors.white : (red ? kAbsent : kAccent);
     final content = Row(
@@ -292,7 +384,7 @@ class GradPill extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 16, color: fg),
+          Icon(icon, size: 18, color: fg),
           const SizedBox(width: 6),
         ],
         Flexible(
@@ -317,7 +409,7 @@ class GradPill extends StatelessWidget {
           boxShadow: filled
               ? [
                   BoxShadow(
-                    color: gradient.colors.last.withValues(alpha: 0.40),
+                    color: gradient.colors.last.withValues(alpha: 0.22),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -331,7 +423,7 @@ class GradPill extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: 14, vertical: height == null ? 9 : 0),
+                  horizontal: 16, vertical: height == null ? 11 : 0),
               child: height != null ? Center(child: content) : content,
             ),
           ),
@@ -358,13 +450,13 @@ class GradientButton extends StatelessWidget {
     return Opacity(
       opacity: onPressed == null ? 0.6 : 1,
       child: Container(
-        height: 52,
+        height: 54,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [kAccent, kAccent2]),
-          borderRadius: BorderRadius.circular(26),
+          gradient: LinearGradient(colors: [kAccent, kAccent2]),
+          borderRadius: BorderRadius.circular(27),
           boxShadow: [
             BoxShadow(
-              color: kAccent.withValues(alpha: 0.40),
+              color: kAccent.withValues(alpha: 0.22),
               blurRadius: 14,
               offset: const Offset(0, 3),
             ),
@@ -373,7 +465,7 @@ class GradientButton extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(27),
             onTap: onPressed,
             child: Center(
               child: loading
@@ -426,7 +518,7 @@ class AuthField extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 6),
           child: Text(label.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                   color: kMuted,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -440,7 +532,7 @@ class AuthField extends StatelessWidget {
           textCapitalization: capitalization,
           decoration: InputDecoration(
             hintText: hint,
-            fillColor: const Color(0x4D0A0F2E),
+            fillColor: kFieldFill,
             prefixIcon: Icon(icon, color: kAccent, size: 20),
             suffixIcon: onToggleObscure == null
                 ? null
@@ -506,15 +598,15 @@ class AuthShell extends StatelessWidget {
           const SizedBox(height: 10),
           Text(title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 29,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: kText,
                   letterSpacing: -0.3)),
           const SizedBox(height: 6),
           Text(subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   color: kMuted, fontSize: 14, fontWeight: FontWeight.w500)),
           const SizedBox(height: 26),
           Container(
@@ -525,8 +617,8 @@ class AuthShell extends StatelessWidget {
               border: Border.all(color: kGlassBorder),
               boxShadow: const [
                 BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 18,
+                    color: Color(0x26000000),
+                    blurRadius: 14,
                     offset: Offset(0, 6)),
               ],
             ),
@@ -536,7 +628,7 @@ class AuthShell extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const Text('SAM  ·  SMART ATTENDANCE',
+          Text('SAM  ·  SMART ATTENDANCE',
               style: TextStyle(
                   color: kMuted,
                   fontSize: 11,
@@ -619,8 +711,8 @@ class AttendanceChip extends StatelessWidget {
                 ? [
                     BoxShadow(
                       color: (color == kAbsent ? kAbsent2 : kAccent2)
-                          .withValues(alpha: 0.42),
-                      blurRadius: 9,
+                          .withValues(alpha: 0.22),
+                      blurRadius: 7,
                       offset: const Offset(0, 2),
                     ),
                   ]
@@ -639,7 +731,7 @@ class AttendanceChip extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 17,
-              color: selected ? kOnAccent : const Color(0xB3FFFFFF),
+              color: selected ? kOnAccent : kTextDim,
             ),
           ),
         ),
@@ -650,13 +742,15 @@ class AttendanceChip extends StatelessWidget {
 
 class IconBadge extends StatelessWidget {
   final IconData icon;
-  final Color color;
+  final Color? colorArg;
   final double size;
   const IconBadge(
-      {super.key, required this.icon, this.color = kAccent, this.size = 44});
+      {super.key, required this.icon, Color? color, this.size = 44})
+      : colorArg = color;
 
   @override
   Widget build(BuildContext context) {
+    final color = colorArg ?? kAccent;
     final big = size >= 60;
     final isAccent = color == kAccent;
     // Flat gradient tile with a white icon (same look as the HF avatar and the
@@ -666,7 +760,7 @@ class IconBadge extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         gradient: isAccent
-            ? const LinearGradient(
+            ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [kAccent, kAccent2],
@@ -677,8 +771,8 @@ class IconBadge extends StatelessWidget {
         boxShadow: isAccent
             ? [
                 BoxShadow(
-                  color: kAccent2.withValues(alpha: big ? 0.42 : 0.32),
-                  blurRadius: big ? 14 : 9,
+                  color: kAccent2.withValues(alpha: big ? 0.24 : 0.18),
+                  blurRadius: big ? 10 : 7,
                   offset: const Offset(0, 4),
                 ),
               ]
@@ -705,7 +799,7 @@ class _PermChip extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
             color: kAccent, fontSize: 11, fontWeight: FontWeight.w700),
       ),
     );
@@ -729,8 +823,8 @@ class GradFab extends StatelessWidget {
         borderRadius: r,
         boxShadow: [
           BoxShadow(
-            color: kAccent2.withValues(alpha: 0.42),
-            blurRadius: 12,
+            color: kAccent2.withValues(alpha: 0.16),
+            blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
@@ -773,7 +867,7 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(text,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: kMuted, fontSize: 15)),
+                style: TextStyle(color: kMuted, fontSize: 15)),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
               ElevatedButton.icon(
@@ -827,7 +921,7 @@ class HeaderTile extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? colorArg;
   final bool tile; // false = plain icon without the tile background
   final bool dot; // small red dot (e.g. pending requests)
   const HeaderTile({
@@ -835,13 +929,14 @@ class HeaderTile extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.color = kAccent,
+    Color? color,
     this.tile = true,
     this.dot = false,
-  });
+  }) : colorArg = color;
 
   @override
   Widget build(BuildContext context) {
+    final color = colorArg ?? kAccent;
     final isBlue = color == kAccent;
     final isRed = color == kAbsent;
     final r = BorderRadius.circular(12);
@@ -853,8 +948,8 @@ class HeaderTile extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Ink(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 gradient: tile && (isBlue || isRed)
                     ? (isRed ? kTileRedGrad : kTileGrad)
@@ -870,7 +965,7 @@ class HeaderTile extends StatelessWidget {
                 child: Center(
                     child: Icon(icon,
                         color: tile && (isBlue || isRed) ? Colors.white : color,
-                        size: 20)),
+                        size: 22)),
               ),
             ),
             if (dot)
@@ -880,7 +975,7 @@ class HeaderTile extends StatelessWidget {
                 child: Container(
                   width: 11,
                   height: 11,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: kAbsent,
                     shape: BoxShape.circle,
                   ),
@@ -927,13 +1022,14 @@ class HeaderCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: kBgTop,
+        color: kGlass,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: kGlassBorder),
         boxShadow: [
           BoxShadow(
-            color: kAccent2.withValues(alpha: 0.22),
-            blurRadius: 14,
+            color: kAccent2.withValues(alpha: 0.12),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -948,8 +1044,8 @@ class HeaderCard extends StatelessWidget {
                   child: InkResponse(
                     radius: 22,
                     onTap: () => Navigator.maybePop(context),
-                    child: const Icon(Icons.arrow_back,
-                        color: Colors.white, size: 24),
+                    child: Icon(Icons.arrow_back,
+                        color: kText, size: 24),
                   ),
                 ),
               Expanded(
@@ -963,10 +1059,10 @@ class HeaderCard extends StatelessWidget {
                       child: Text(
                         title,
                         maxLines: 1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFEAF6FF),
+                          color: kNameText,
                           shadows: kGlowText,
                         ),
                       ),
@@ -976,7 +1072,7 @@ class HeaderCard extends StatelessWidget {
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           color: kLabelBlue,
                           fontWeight: FontWeight.w400,
@@ -995,7 +1091,7 @@ class HeaderCard extends StatelessWidget {
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(
-                color: const Color(0x14FFFFFF),
+                color: kFillLo,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: kGlassBorder),
               ),
@@ -1030,7 +1126,7 @@ class HeaderCard extends StatelessWidget {
                                 child: Text(
                                   tabs[i].label,
                                   maxLines: 1,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12.5,
                                       color: kLabelBlue),
                                 ),
@@ -1068,15 +1164,17 @@ PreferredSizeWidget headerAppBar({
 class InfoBanner extends StatelessWidget {
   final String text;
   final IconData icon;
-  final Color color;
+  final Color? colorArg;
   const InfoBanner(
       {super.key,
       required this.text,
       this.icon = Icons.info_outline,
-      this.color = kAccent});
+      Color? color})
+      : colorArg = color;
 
   @override
   Widget build(BuildContext context) {
+    final color = colorArg ?? kAccent;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       padding: const EdgeInsets.all(12),
@@ -1115,7 +1213,7 @@ void showStickySnack(ScaffoldMessengerState messenger, String msg,
       duration: const Duration(days: 1),
       action: SnackBarAction(
         label: 'Dismiss',
-        textColor: Colors.white,
+        textColor: const Color(0xFF7DD3FC),
         onPressed: () => messenger.hideCurrentSnackBar(),
       ),
     ),

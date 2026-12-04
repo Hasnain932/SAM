@@ -21,7 +21,7 @@ Future<Uint8List> buildStudentCardsPdf({
   required String className,
   required List<StudentCred> creds,
 }) async {
-  final navy = pdf_lib.PdfColor.fromHex('#1F3864');
+  final navy = pdf_lib.PdfColor.fromHex('#1F4CAA');
   final grey = pdf_lib.PdfColor.fromHex('#5A6478');
   final mono = pw.Font.courierBold();
 
@@ -115,7 +115,7 @@ Future<Uint8List> buildStudentListPdf({
   required String className,
   required List<StudentCred> creds,
 }) async {
-  final navy = pdf_lib.PdfColor.fromHex('#1F3864');
+  final navy = pdf_lib.PdfColor.fromHex('#1F4CAA');
   final grey = pdf_lib.PdfColor.fromHex('#5A6478');
   final mono = pw.Font.courierBold();
 
@@ -304,7 +304,7 @@ class _StudentLoginsScreenState extends State<StudentLoginsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                     'Passwords are saved on this phone. You can export the PDF again any time from the three-dot menu (top right) of this screen. To change one password, use the key icon.',
                     style: TextStyle(color: kAbsent, fontSize: 13)),
                 const SizedBox(height: 12),
@@ -428,17 +428,17 @@ class _StudentLoginsScreenState extends State<StudentLoginsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.sync, color: kAccent),
+              leading: Icon(Icons.sync, color: kAccent),
               title: const Text('Sync logins (all departments)'),
               onTap: () => Navigator.pop(ctx, 'sync'),
             ),
             ListTile(
-              leading: const Icon(Icons.lock_reset, color: kAccent),
+              leading: Icon(Icons.lock_reset, color: kAccent),
               title: const Text('Reset all passwords'),
               onTap: () => Navigator.pop(ctx, 'reset'),
             ),
             ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined, color: kAccent),
+              leading: Icon(Icons.picture_as_pdf_outlined, color: kAccent),
               title: const Text('Export passwords PDF'),
               subtitle: const Text('Download again for this class and semester'),
               onTap: () => Navigator.pop(ctx, 'pdf'),
@@ -515,7 +515,7 @@ class _StudentLoginsScreenState extends State<StudentLoginsScreen> {
             children: [
               Text(_error!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: kAbsent)),
+                  style: TextStyle(color: kAbsent)),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () {
@@ -566,7 +566,7 @@ class _StudentLoginsScreenState extends State<StudentLoginsScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.vpn_key_outlined, color: kAccent),
+                    icon: Icon(Icons.vpn_key_outlined, color: kAccent),
                     tooltip: _logins.containsKey(st['roll'])
                         ? 'Set a new password'
                         : 'Create login',

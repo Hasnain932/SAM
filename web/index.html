@@ -9,7 +9,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="SAM - Student Attendance Manager">
-  <meta name="theme-color" content="#0B1633">
+  <meta name="theme-color" content="#EEF3FA">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -28,8 +28,10 @@
   <!-- Simple loading screen. It sits under the app and is removed when the app starts. -->
   <div id="sam-loading" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:0;
        display:flex;flex-direction:column;align-items:center;justify-content:center;
-       background:#0B1633;color:#fff;text-align:center;padding:24px;
+       background:#EEF3FA;color:#0F2350;text-align:center;padding:24px;
        font:16px -apple-system,BlinkMacSystemFont,sans-serif;">
+    <img src="icons/Icon-loading.png" alt="" width="112" height="112"
+         style="display:block;width:112px;height:112px;margin-bottom:16px;">
     <div style="font-size:30px;font-weight:700;letter-spacing:3px;">SAM</div>
     <div style="margin-top:14px;opacity:.8;">Loading... the first time can take up to a minute.</div>
   </div>
@@ -94,6 +96,14 @@
               reg.update().catch(function () {});
             }
           });
+          // Also look for a new version the moment the internet comes back,
+          // and every 30 minutes while the app stays open.
+          window.addEventListener('online', function () {
+            reg.update().catch(function () {});
+          });
+          setInterval(function () {
+            if (navigator.onLine) reg.update().catch(function () {});
+          }, 220 * 60 * 1000);
         })
         .catch(function (e) { window.samSwError = String((e && e.message) || e); });
 
@@ -111,8 +121,6 @@
       samStarted = true;
       var l = document.getElementById('sam-loading');
       if (l) l.remove();
-      var b = document.getElementById('sam-diag');
-      if (b) b.remove();
       samStartSw();
     }
 
@@ -126,57 +134,6 @@
     }, 500);
     // Safety net: start the worker anyway if the app was not detected.
     setTimeout(samStartSw, 90000);
-  </script>
-
-  <!-- Diagnostic: if the app still did not start after 40 seconds, show why
-       (tap the red box to close it; it removes itself if the app starts later).
-       Safe to delete once offline works on iPhone. -->
-  <script>
-    var samErrors = [];
-    window.addEventListener('error', function (e) {
-      var t = e.target;
-      samErrors.push(t && (t.src || t.href) ? 'failed to load: ' + (t.src || t.href) : String(e.message));
-    }, true);
-    window.addEventListener('unhandledrejection', function (e) {
-      var r = e.reason;
-      samErrors.push('error: ' + String((r && (r.message || r)) || 'unknown'));
-    });
-    setTimeout(async function () {
-      try {
-        if (samStarted) return;
-        var ios = navigator.userAgent.match(/OS ([\d_]+)/);
-        var lines = ['App did not start (40 s)'];
-        lines.push('online: ' + navigator.onLine + '   iOS: ' + (ios ? ios[1] : '?') +
-          '   wasm: ' + (typeof WebAssembly) + '   loader: ' + (window._flutter ? 'yes' : 'no'));
-        lines.push('SW controller: ' +
-          (navigator.serviceWorker && navigator.serviceWorker.controller ? 'yes' : 'no'));
-        if (window.samSwError) lines.push('SW register error: ' + window.samSwError);
-        lines.push('errors: ' + (samErrors.slice(0, 8).join(' | ') || 'none'));
-        var done = performance.getEntriesByType('resource')
-          .filter(function (r) { return /\.(js|wasm)(\?|$)/.test(r.name); })
-          .map(function (r) { return r.name.split('/').pop().split('?')[0] + ' ' + Math.round(r.duration) + 'ms'; });
-        lines.push('loaded: ' + (done.join(', ') || 'nothing'));
-        var names = await caches.keys();
-        for (var i = 0; i < names.length; i++) {
-          var c = await caches.open(names[i]);
-          var keys = await c.keys();
-          lines.push(names[i] + ' (' + keys.length + ' files):');
-          lines.push(keys.map(function (r) {
-            var u = new URL(r.url);
-            return u.origin === location.origin ? u.pathname : u.host + u.pathname;
-          }).join('  '));
-        }
-        if (samStarted) return;
-        var box = document.createElement('div');
-        box.id = 'sam-diag';
-        box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;' +
-          'background:#7a0000;color:#fff;font:11px monospace;white-space:pre-wrap;' +
-          'word-break:break-all;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px;';
-        box.textContent = lines.join('\n');
-        box.onclick = function () { box.remove(); };
-        document.body.appendChild(box);
-      } catch (e) {}
-    }, 40000);
   </script>
 
   <script src="flutter_bootstrap.js" async></script>
