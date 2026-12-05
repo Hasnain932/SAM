@@ -622,13 +622,39 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   SemRef get _sem =>
       SemRef(_me['dept'] ?? '', _me['section'] ?? '', _me['semester'] ?? '');
 
+  // Admin's announced phase: Mid -> 1, Final -> 2, nothing -> 0 (All).
+  static int _phaseIndex(String? p) =>
+      p == kPhaseMid ? 1 : (p == kPhaseFinal ? 2 : 0);
+
+  bool _permSeen = false; // first admin-settings snapshot of this app open
+  String? _lastAnnounced;
+
   @override
   void initState() {
     super.initState();
     _name = _me['name'] ?? '';
     _load();
+
+    // Offline / instant start: use the last announced phase saved on this phone.
+    readLocalAnnouncedPhase().then((v) {
+      if (mounted && !_permSeen) setState(() => _phase = _phaseIndex(v));
+    });
+
     // Live admin switch: hide / show attendance at once.
     _permSub = permissionsRef().snapshots().listen((s) {
+      // Admin's Mid / Final / All priority: applied on EVERY app open (first
+      // snapshot) and again whenever the admin changes it. In between, the
+      // student can tap All / Mid / Final freely.
+      if (s.exists || !s.metadata.isFromCache) {
+        final announced = announcedPhaseFrom(s.data());
+        if (!_permSeen || announced != _lastAnnounced) {
+          _permSeen = true;
+          _lastAnnounced = announced;
+          unawaited(cacheAnnouncedPhase(announced));
+          if (mounted) setState(() => _phase = _phaseIndex(announced));
+        }
+      }
+
       final v = studentsSeeFrom(s.data());
       if (v != _visible && mounted) {
         setState(() => _visible = v);
@@ -1025,13 +1051,19 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           ],
         ),
         borderRadius: BorderRadius.circular(kCardRadius + 2),
-        border: Border.all(color: kGlassBorder),
+        border: Border.all(color: kAccent2.withValues(alpha: 0.30)),
+        boxShadow: [
+          BoxShadow(
+              color: kAccent2.withValues(alpha: 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 3)),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 54,
+            height: 54,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -1040,6 +1072,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   end: Alignment.bottomRight,
                   colors: [kViolet, kAccent2]),
               border: Border.all(color: kFillHi, width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                    color: kAccent2.withValues(alpha: 0.18), blurRadius: 7),
+              ],
             ),
             child: Text(initials,
                 style: const TextStyle(
@@ -1059,12 +1095,41 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                         letterSpacing: 1.4,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
+                // Name: gradient text with a soft glow and a small accent line.
                 Text(nm.isEmpty ? 'Student' : nm,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                      height: 1.15,
+                      // Blue gradient name with only a light shine.
+                      foreground: Paint()
+                        ..shader = LinearGradient(
+                          colors: [kText, kLabelBlue, kAccent2],
+                        ).createShader(const Rect.fromLTWH(0, 0, 240, 28)),
+                      shadows: [
+                        Shadow(
+                            color: kAccent2.withValues(alpha: 0.20),
+                            blurRadius: 5),
+                      ],
+                    )),
+                const SizedBox(height: 4),
+                Container(
+                  width: 34,
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [kAccent2, kViolet]),
+                    borderRadius: BorderRadius.circular(3),
+                    boxShadow: [
+                      BoxShadow(
+                          color: kAccent2.withValues(alpha: 0.25),
+                          blurRadius: 4),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 5,
@@ -1899,40 +1964,63 @@ class _SignatureBadgeState extends State<_SignatureBadge>
 
   @override
   Widget build(BuildContext context) {
-    const name = Text(
-      'Hasnain',
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.6,
-      ),
+    // Clean signature (no capsule, no side marks): theme-blue letters, and a
+    // soft glow + bright shine that keeps gliding across them.
+    const style = TextStyle(
+      color: Colors.white,
+      fontSize: 15,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 3.6,
     );
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _c,
-        child: name,
-        builder: (context, child) {
+        builder: (context, _) {
           final t = _c.value;
-          // Soft breathing glow: 0..1..0
-          final pulse = 0.5 - 0.5 * cos(2 * _kPi * t);
+          final x0 = -2.2 + 4.4 * t; // shine moves left to right
+          final glow = 0.10 + 0.30 * sin(_kPi * t); // glow peaks mid-sweep
+          final shine = Color.lerp(kAccent, Colors.white, 0.6)!;
           return Container(
-            margin: const EdgeInsets.only(right: 12, bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [kAccent, kAccent2]),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.22 + 0.12 * pulse),
-                  width: 1),
-              boxShadow: [
-                BoxShadow(
-                  color: kAccent.withValues(alpha: 0.18 + 0.14 * pulse),
-                  blurRadius: 6 + 5 * pulse,
+            margin: const EdgeInsets.only(right: 14, bottom: 8),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Soft glow behind the letters.
+                Text('HASNAIN',
+                    style: style.copyWith(
+                      color: Colors.transparent,
+                      shadows: [
+                        Shadow(
+                            color: kAccent.withValues(alpha: glow),
+                            blurRadius: 10),
+                      ],
+                    )),
+                // Base letters in theme blues.
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => LinearGradient(
+                    colors: [kLabelBlue, kAccent2, kAccent],
+                  ).createShader(r),
+                  child: const Text('HASNAIN', style: style),
+                ),
+                // Bright shine band gliding over the letters.
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => LinearGradient(
+                    begin: Alignment(x0, -0.4),
+                    end: Alignment(x0 + 0.8, 0.4),
+                    // Light sky-blue from the theme accent (not plain white).
+                    colors: [
+                      shine.withValues(alpha: 0.0),
+                      shine.withValues(alpha: 0.95),
+                      shine.withValues(alpha: 0.0),
+                    ],
+                    stops: const [0.0, 0.5, 1.0],
+                  ).createShader(r),
+                  child: const Text('HASNAIN', style: style),
                 ),
               ],
             ),
-            child: child,
           );
         },
       ),
